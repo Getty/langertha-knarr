@@ -5,6 +5,7 @@ use Moo;
 with 'Langertha::Knarr::CLI::Role::GlobalOptions';
 use MooX::Cmd;
 use MooX::Options protect_argv => 0, usage_string => 'USAGE: knarr models [options]';
+use JSON::MaybeXS ();
 
 =head1 DESCRIPTION
 
@@ -74,7 +75,6 @@ sub execute {
   my $models = $router->list_models;
 
   if ($self->format eq 'json') {
-    require JSON::MaybeXS;
     print JSON::MaybeXS->new(pretty => 1, utf8 => 1, convert_blessed => 1)->encode($models);
     return;
   }

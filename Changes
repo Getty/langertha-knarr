@@ -12,6 +12,20 @@ Revision history for Langertha-Knarr
       recommended at runtime; HTTP::Message::PSGI is no longer listed, it is
       part of Plack (k85).
 
+    - Removed: the fallbacks for a Langertha older than 0.503 (the floor is
+      0.504). Langertha::Knarr::Manifest->available,
+      Langertha::Knarr::Reasoning->budget_available and
+      Langertha::Knarr::Image::translates are gone, content_formats takes no
+      arguments, and the manifest route no longer answers 404 for a core
+      without Langertha::Manifest::Builder (k84).
+
+    - Internal: the Protocol role carries the JSON codec and the UUID
+      generator of all six protocols; the env quote stripping and the trace
+      timestamp exist once, as the functions
+      Langertha::Knarr::Config::strip_quotes and
+      Langertha::Knarr::Tracing::timestamp; JSON::MaybeXS exports nothing
+      into Knarr's packages; unused imports removed (k86, k87).
+
 1.103     2026-10-24 21:13:31Z
     - Langertha floor raised from 0.503 to 0.504: routed streams ask for
       usage only on engines that claim stream_usage (k77), and the scenario

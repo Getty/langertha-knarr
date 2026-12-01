@@ -4,7 +4,7 @@ our $VERSION = '1.104';
 use Moose;
 use Carp qw( croak );
 use Digest::SHA qw( sha256 );
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Log::Any qw( $log );
 use POSIX ();
 use Storable qw( dclone );
@@ -478,10 +478,10 @@ sub status {
     applied_at       => POSIX::strftime( '%Y-%m-%dT%H:%M:%SZ', gmtime $at ),
     applied_at_epoch => $at + 0,
     layers           => [ ( $base ? ($base) : () ), ( $self->_push ? ('push') : () ) ],
-    configured       => $configured ? JSON::MaybeXS->true : JSON::MaybeXS->false,
-    remote_config    => $self->remote_config ? JSON::MaybeXS->true : JSON::MaybeXS->false,
+    configured       => $configured ? JSON::MaybeXS::true() : JSON::MaybeXS::false(),
+    remote_config    => $self->remote_config ? JSON::MaybeXS::true() : JSON::MaybeXS::false(),
     models           => [ sort keys %$models ],
-    default_engine   => $default ? JSON::MaybeXS->true : JSON::MaybeXS->false,
+    default_engine   => $default ? JSON::MaybeXS::true() : JSON::MaybeXS::false(),
     passthrough      => [ sort keys %$upstreams ],
     ( $self->stack->authorizer
       ? ( token_auth => $self->_token_auth_status ) : () ),
@@ -497,7 +497,7 @@ sub _token_auth_status {
   my $store = $stack->token_store;
   return {
     backend   => $stack->config->token_auth->{backend},
-    connected => ( $store && $store->available ? JSON::MaybeXS->true : JSON::MaybeXS->false ),
+    connected => ( $store && $store->available ? JSON::MaybeXS::true() : JSON::MaybeXS::false() ),
   };
 }
 

@@ -9,14 +9,7 @@ use Test2::V0;
 # no upstream URL, key, key variable name, engine class, upstream model name
 # or passthrough target. Capabilities must be honest per endpoint: the
 # serving engine's (model-scoped) flags, narrowed to what the protocol
-# forwards. Needs a Langertha core with Langertha::Manifest (unreleased at
-# the time of writing); t/66_manifest_absent.t covers the older core.
-
-BEGIN {
-  eval { require Langertha::Manifest::Builder; 1 }
-    or plan skip_all => 'installed Langertha has no Langertha::Manifest::Builder'
-      . ' (unreleased core; run with -I/path/to/langertha/lib)';
-}
+# forwards.
 
 BEGIN {
   # Offline gateway for auto_discover: a real Langertha engine whose model
@@ -194,12 +187,7 @@ my ( $knarr, $port, $router ) = start_knarr( config => surface_config() );
 
 # --- image_input (k32): per model, and only where the image parts arrive --
 # Knarr translates every protocol's image parts into core image objects
-# (k33), so a vision model claims image_input on every endpoint. On a core
-# too old to write those objects in every format the parts pass through
-# untranslated and are readable only by engines whose content format has that
-# shape (OpenAI image_url: OpenAI-shape engines, Gemini translates; Anthropic
-# image blocks: Anthropic-shape engines; Ollama's images array: the native
-# Ollama engine).
+# (k33), so a vision model claims image_input on every endpoint.
 {
   my $config = Langertha::Knarr::Config->new( data => { models => {
     'gpt'      => { engine => 'OpenAI',    model => 'gpt-5.6',          api_key => 'sk-test' },
@@ -210,18 +198,12 @@ my ( $knarr, $port, $router ) = start_knarr( config => surface_config() );
   } } );
   my ( undef, $img_port ) = start_knarr( config => $config );
   my $data = $json->decode( get_manifest($img_port)->decoded_content );
-  my %expect = Langertha::Knarr::Image::translates() ? (
+  my %expect = (
     'gpt'      => { openai => 1, anthropic => 1, ollama => 1 },
     'claude'   => { openai => 1, anthropic => 1, ollama => 1 },
     'claude-2' => { openai => 0, anthropic => 0, ollama => 0 },  # text-only model, same engine
     'gemini'   => { openai => 1, anthropic => 1, ollama => 1 },
     'hermes'   => { openai => 0, anthropic => 0, ollama => 0 },  # engine makes no claim
-  ) : (
-    'gpt'      => { openai => 1, anthropic => 0, ollama => 0 },
-    'claude'   => { openai => 0, anthropic => 1, ollama => 0 },
-    'claude-2' => { openai => 0, anthropic => 0, ollama => 0 },
-    'gemini'   => { openai => 1, anthropic => 0, ollama => 0 },
-    'hermes'   => { openai => 0, anthropic => 0, ollama => 0 },
   );
   for my $id ( sort keys %expect ) {
     for my $ep ( sort keys %{ $expect{$id} } ) {

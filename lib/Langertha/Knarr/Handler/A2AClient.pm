@@ -3,7 +3,7 @@ package Langertha::Knarr::Handler::A2AClient;
 our $VERSION = '1.104';
 use Moose;
 use Future::AsyncAwait;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use HTTP::Request;
 use Data::UUID;
 use Langertha::Knarr::Response;

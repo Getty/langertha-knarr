@@ -10,8 +10,7 @@ use Test2::V0;
 # The answer must be honest: "tools" only when the routed engine can take
 # tools, never "thinking" (Knarr drops think on the Ollama wire), "vision"
 # only when the routed engine claims core's model-scoped image_input for the
-# upstream model (k32; a core without that flag, 0.503, gets no vision and
-# no croak), and a context length only when the engine knows one. A model Knarr does not list gets Ollama's own
+# upstream model (k32), and a context length only when the engine knows one. A model Knarr does not list gets Ollama's own
 # 404 {"error":"model 'x' not found"}. Native server and PSGI must answer
 # the same, so every case below runs against both.
 
@@ -50,12 +49,6 @@ my $http = Net::Async::HTTP->new( max_connections_per_host => 0 );
 $loop->add($http);
 
 delete $ENV{KNARR_TEST_SHOW_UNSET_KEY};
-
-# k32: vision follows the core flag. Without Langertha::Role::ImageInput the
-# installed core cannot tell, so no model claims it.
-my $core_vision = eval { require Langertha::Role::ImageInput; 1 } ? 1 : 0;
-my @vision = $core_vision ? ('vision') : ();
-note $core_vision ? 'core knows image_input' : 'core has no image_input: no vision anywhere';
 
 my $config = Langertha::Knarr::Config->new( data => {
   models => {
@@ -110,12 +103,12 @@ my $empty_details = {
   parameter_size => '', quantization_level => '',
 };
 
-# One table, both transports.
+# One table, both transports. k32: vision follows the core flag image_input.
 my @cases = (
   [ 'native tools engine, vision model', routed_knarr(), '{"model":"gpt-alias"}', 200,
-    { capabilities => [ 'completion', 'tools', @vision ], model_info => {} } ],
+    { capabilities => [ 'completion', 'tools', 'vision' ], model_info => {} } ],
   [ 'vision model of a family', routed_knarr(), '{"model":"claude"}', 200,
-    { capabilities => [ 'completion', 'tools', @vision ], model_info => {} } ],
+    { capabilities => [ 'completion', 'tools', 'vision' ], model_info => {} } ],
   [ 'text-only model of the same family', routed_knarr(), '{"model":"claude-2"}', 200,
     { capabilities => [ 'completion', 'tools' ], model_info => {} } ],
   [ 'hermes tools count as tools', routed_knarr(), '{"model":"hermes"}', 200,

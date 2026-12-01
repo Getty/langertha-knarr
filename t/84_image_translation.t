@@ -32,8 +32,6 @@ use Langertha::Knarr::Handler::RequestLog;
 # and an Ollama image reaches every non-Ollama engine not at all. The matrix
 # below builds the real engine request body for every face x engine content
 # format and checks the image sits there in the engine's native shape.
-# A core whose Content::Image cannot write every format (Langertha 0.503)
-# gets the messages untouched, exactly as before k33.
 
 my $json = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
 
@@ -132,94 +130,77 @@ sub body_of {
   return $json->decode( $e->chat( @{ $req->messages } )->content );
 }
 
-if ( Langertha::Knarr::Image::translates() ) {
-  for my $fmt ( sort keys %engine ) {
-    my ( undef, undef, $extract, $b64_shape, $url_shape ) = @{ $engine{$fmt} };
-    my $e = engine_for($fmt);
-    for my $face ( sort keys %b64_request ) {
-      my $got = $extract->( body_of( $e, parse( $face, $b64_request{$face} ) ) );
-      is $got, $b64_shape->( @{ $b64_expect{$face} } ),
-        "$face face, base64 image -> $fmt engine: native $fmt image";
-    }
-    next unless $url_shape;
-    for my $face ( sort keys %url_request ) {
-      my $got = $extract->( body_of( $e, parse( $face, $url_request{$face} ) ) );
-      is $got, $url_shape, "$face face, URL image -> $fmt engine: URL passed on, not fetched";
-    }
+for my $fmt ( sort keys %engine ) {
+  my ( undef, undef, $extract, $b64_shape, $url_shape ) = @{ $engine{$fmt} };
+  my $e = engine_for($fmt);
+  for my $face ( sort keys %b64_request ) {
+    my $got = $extract->( body_of( $e, parse( $face, $b64_request{$face} ) ) );
+    is $got, $b64_shape->( @{ $b64_expect{$face} } ),
+      "$face face, base64 image -> $fmt engine: native $fmt image";
   }
-
-  # k34: /api/generate images were dropped -- a vision prompt reached the
-  # engine as text alone. They now join the synthesized user message.
-  for my $fmt (qw( anthropic ollama openai )) {
-    my ( undef, undef, $extract, $b64_shape ) = @{ $engine{$fmt} };
-    my $e = engine_for($fmt);
-    my $got = $extract->( body_of( $e, parse( ollama => \%generate_request ) ) );
-    is $got, $b64_shape->( $JPG, 'image/jpeg' ),
-      "ollama /api/generate, request images -> $fmt engine: native $fmt image";
-  }
-
-  subtest 'what the faces parse' => sub {
-    my $data = $b64_request{ollama};
-    my $req  = parse( ollama => $data );
-    my $msg  = $req->messages->[0];
-    ok !exists $msg->{images}, 'Ollama images array moved into content';
-    is $msg->{content}[0], 'look', 'the text stays a plain string';
-    isa_ok $msg->{content}[1], 'Langertha::Content::Image';
-    is $req->raw->{messages}[0]{images}, [$JPG], 'raw body untouched (passthrough reads it)';
-
-    my $oreq = parse( openai => $url_request{openai} );
-    my $img  = $oreq->messages->[0]{content}[1];
-    isa_ok $img, 'Langertha::Content::Image';
-    is $img->url, $URL, 'URL kept';
-    ok !$img->has_base64, 'nothing fetched while parsing';
-    is $oreq->raw->{messages}[0]{content}[1]{type}, 'image_url', 'raw OpenAI part untouched';
-
-    my $areq = parse( anthropic => { model => 'm', system => 'be brief', messages => [
-      { role => 'user', content => 'hello' },
-      { role => 'user', content => [
-        { type => 'text', text => 'cached', cache_control => { type => 'ephemeral' } },
-        { type => 'image', source => { type => 'base64', media_type => 'image/png', data => $PNG } },
-      ] },
-    ] } );
-    is $areq->messages->[0], { role => 'system', content => 'be brief' }, 'system prompt first';
-    is $areq->messages->[1], { role => 'user', content => 'hello' }, 'text-only message unchanged';
-    is $areq->messages->[2]{content}[0],
-      { type => 'text', text => 'cached', cache_control => { type => 'ephemeral' } },
-      'a text block with cache_control is kept as sent';
-
-    my $gif = encode_base64( "GIF89a" . ( "\0" x 10 ), '' );
-    my $webp = encode_base64( "RIFF\0\0\0\0WEBPVP8 ", '' );
-    my %sniff = ( $gif => 'image/gif', $webp => 'image/webp', $PNG => 'image/png',
-      encode_base64( 'no magic here', '' ) => 'image/png' );
-    for my $b64 ( sort keys %sniff ) {
-      my $r = parse( ollama => { model => 'm', messages => [ { role => 'user', content => '', images => [$b64] } ] } );
-      is $r->messages->[0]{content}[0]->media_type, $sniff{$b64}, "Ollama image sniffed as $sniff{$b64}";
-    }
-    my $du = parse( ollama => { model => 'm', messages => [
-      { role => 'user', content => 'x', images => ["data:image/webp;base64,$PNG"] } ] } );
-    is $du->messages->[0]{content}[1]->media_type, 'image/webp', 'a data: URL in images keeps its media type';
-  };
-
-  for my $face ( sort keys %proto ) {
-    is $proto{$face}->manifest_endpoint->{image_content_formats},
-      [qw( openai anthropic gemini ollama responses lmstudio )],
-      "$face endpoint: images reach every engine content format";
+  next unless $url_shape;
+  for my $face ( sort keys %url_request ) {
+    my $got = $extract->( body_of( $e, parse( $face, $url_request{$face} ) ) );
+    is $got, $url_shape, "$face face, URL image -> $fmt engine: URL passed on, not fetched";
   }
 }
-else {
-  for my $face ( sort keys %b64_request ) {
-    my $data = $b64_request{$face};
-    my $req  = parse( $face => $data );
-    my @msgs = @{ $req->messages };
-    shift @msgs if $face eq 'anthropic' && defined $data->{system};
-    is \@msgs, $data->{messages}, "$face face: messages untouched on a core without full image translation";
+
+# k34: /api/generate images were dropped -- a vision prompt reached the
+# engine as text alone. They now join the synthesized user message.
+for my $fmt (qw( anthropic ollama openai )) {
+  my ( undef, undef, $extract, $b64_shape ) = @{ $engine{$fmt} };
+  my $e = engine_for($fmt);
+  my $got = $extract->( body_of( $e, parse( ollama => \%generate_request ) ) );
+  is $got, $b64_shape->( $JPG, 'image/jpeg' ),
+    "ollama /api/generate, request images -> $fmt engine: native $fmt image";
+}
+
+subtest 'what the faces parse' => sub {
+  my $data = $b64_request{ollama};
+  my $req  = parse( ollama => $data );
+  my $msg  = $req->messages->[0];
+  ok !exists $msg->{images}, 'Ollama images array moved into content';
+  is $msg->{content}[0], 'look', 'the text stays a plain string';
+  isa_ok $msg->{content}[1], 'Langertha::Content::Image';
+  is $req->raw->{messages}[0]{images}, [$JPG], 'raw body untouched (passthrough reads it)';
+
+  my $oreq = parse( openai => $url_request{openai} );
+  my $img  = $oreq->messages->[0]{content}[1];
+  isa_ok $img, 'Langertha::Content::Image';
+  is $img->url, $URL, 'URL kept';
+  ok !$img->has_base64, 'nothing fetched while parsing';
+  is $oreq->raw->{messages}[0]{content}[1]{type}, 'image_url', 'raw OpenAI part untouched';
+
+  my $areq = parse( anthropic => { model => 'm', system => 'be brief', messages => [
+    { role => 'user', content => 'hello' },
+    { role => 'user', content => [
+      { type => 'text', text => 'cached', cache_control => { type => 'ephemeral' } },
+      { type => 'image', source => { type => 'base64', media_type => 'image/png', data => $PNG } },
+    ] },
+  ] } );
+  is $areq->messages->[0], { role => 'system', content => 'be brief' }, 'system prompt first';
+  is $areq->messages->[1], { role => 'user', content => 'hello' }, 'text-only message unchanged';
+  is $areq->messages->[2]{content}[0],
+    { type => 'text', text => 'cached', cache_control => { type => 'ephemeral' } },
+    'a text block with cache_control is kept as sent';
+
+  my $gif = encode_base64( "GIF89a" . ( "\0" x 10 ), '' );
+  my $webp = encode_base64( "RIFF\0\0\0\0WEBPVP8 ", '' );
+  my %sniff = ( $gif => 'image/gif', $webp => 'image/webp', $PNG => 'image/png',
+    encode_base64( 'no magic here', '' ) => 'image/png' );
+  for my $b64 ( sort keys %sniff ) {
+    my $r = parse( ollama => { model => 'm', messages => [ { role => 'user', content => '', images => [$b64] } ] } );
+    is $r->messages->[0]{content}[0]->media_type, $sniff{$b64}, "Ollama image sniffed as $sniff{$b64}";
   }
-  is parse( ollama => \%generate_request )->messages,
-    [ { role => 'user', content => 'look', images => [$JPG] } ],
-    'ollama /api/generate: request images ride on the user message unchanged';
-  is $proto{openai}->manifest_endpoint->{image_content_formats}, [qw( openai gemini )], 'openai formats as before';
-  is $proto{anthropic}->manifest_endpoint->{image_content_formats}, [qw( anthropic )], 'anthropic formats as before';
-  is $proto{ollama}->manifest_endpoint->{image_content_formats}, [qw( ollama )], 'ollama formats as before';
+  my $du = parse( ollama => { model => 'm', messages => [
+    { role => 'user', content => 'x', images => ["data:image/webp;base64,$PNG"] } ] } );
+  is $du->messages->[0]{content}[1]->media_type, 'image/webp', 'a data: URL in images keeps its media type';
+};
+
+for my $face ( sort keys %proto ) {
+  is $proto{$face}->manifest_endpoint->{image_content_formats},
+    [qw( openai anthropic gemini ollama responses lmstudio )],
+    "$face endpoint: images reach every engine content format";
 }
 
 # The trace and the JSONL log encode the request's messages; an image object

@@ -3,6 +3,7 @@ package Langertha::Knarr::Protocol;
 our $VERSION = '1.104';
 use Moose::Role;
 use JSON::MaybeXS ();
+use Data::UUID;
 use Scalar::Util ();
 
 =head1 DESCRIPTION
@@ -153,11 +154,18 @@ that read this protocol's image parts; a model is published with
 C<image_input> on this endpoint only when its engine's content format is
 listed. The OpenAI, Anthropic and Ollama protocols translate their image
 parts into L<Langertha::Content::Image> objects and list every format
-(L<Langertha::Knarr::Image>); on a core too old for that the parts pass
-through untranslated and only the formats that read the protocol's own
-shape are listed.
+(L<Langertha::Knarr::Image>).
 
 =cut
+
+# The encoder every protocol writes its wire JSON with (UTF-8 bytes, sorted
+# keys), and the id generator of the protocols that mint ids (A2A, ACP,
+# AG-UI); both are built on first use.
+has _json => ( is => 'ro', lazy => 1, builder => '_build__json' );
+sub _build__json { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) }
+
+has _uuid => ( is => 'ro', lazy => 1, builder => '_build__uuid' );
+sub _build__uuid { Data::UUID->new }
 
 # Identifier (e.g. 'openai', 'anthropic', 'ollama').
 requires 'protocol_name';
@@ -202,7 +210,7 @@ sub request_body_error {
   my ($self, $body_ref) = @_;
   my $body = $$body_ref;
   return unless defined $body && length $body;
-  my $data = eval { JSON::MaybeXS->new( utf8 => 1 )->decode($body) };
+  my $data = eval { $self->_json->decode($body) };
   return 'request body is not valid JSON' if $@;
   return 'request body must be a JSON object' unless ref $data eq 'HASH';
   return;
@@ -217,7 +225,7 @@ sub _status_error_code {
 sub format_error_response {
   my ($self, $status, $message, $request) = @_;
   return ( $status, { 'Content-Type' => 'application/json' },
-    JSON::MaybeXS->new( utf8 => 1, canonical => 1 )->encode({ error => { message => "$message" } }) );
+    $self->_json->encode({ error => { message => "$message" } }) );
 }
 
 # The frame that marks a stream as failed once its headers are out; ''

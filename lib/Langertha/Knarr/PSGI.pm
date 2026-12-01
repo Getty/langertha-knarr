@@ -3,10 +3,9 @@ package Langertha::Knarr::PSGI;
 our $VERSION = '1.104';
 use Moose;
 use Future;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Log::Any qw( $log );
 use Scalar::Util qw( blessed );
-use Langertha::Knarr::Request;
 use Langertha::Knarr::PSGI::FakeReq;
 
 =head1 SYNOPSIS

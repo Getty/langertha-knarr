@@ -4,6 +4,8 @@ our $VERSION = '1.104';
 use Moose;
 use Carp qw( croak );
 use JSON::MaybeXS ();
+use Langertha::Reasoning::BudgetPolicy;
+use Langertha::Reasoning::Profile;
 
 =head1 SYNOPSIS
 
@@ -54,12 +56,6 @@ C<reasoning_effort>, and on the Anthropic face C<output_config.effort>, are
 taken as sent. Every value that does not fit maps to nothing, never to an
 invented level, and nothing here croaks on a client body.
 
-Budget mapping needs a core with L<Langertha::Reasoning::BudgetPolicy>
-(L</budget_available>). On an older core (Langertha 0.503) C<budget_tokens>
-stays unmapped - the request carries no C<reasoning_effort> from it - while
-the boolean and level-string forms, which need no budget convention, still
-map.
-
 =cut
 
 # The normalized ascending reasoning vocabulary (Langertha::Reasoning::Level).
@@ -74,7 +70,6 @@ has default_level => (
 
 sub _build_default_level {
   my ( $self ) = @_;
-  return 'medium' unless $self->budget_available;
   my $attr = Langertha::Reasoning::BudgetPolicy->meta->find_attribute_by_name('default_bool_level');
   my $level = $attr && $attr->default;
   return defined $level && $LEVEL{$level} ? $level : 'medium';
@@ -84,8 +79,9 @@ sub _build_default_level {
 
 The level a client's "thinking on" without a level maps to (C<think: true>,
 C<thinking.type = adaptive>, C<thinking.type = enabled> without a budget).
-Defaults to L<Langertha::Reasoning::BudgetPolicy/default_bool_level> on a
-core that has it, else C<medium>. Its "off" counterpart is always C<none>.
+Defaults to L<Langertha::Reasoning::BudgetPolicy/default_bool_level>, or
+C<medium> when that is no known level. Its "off" counterpart is always
+C<none>.
 
 =cut
 
@@ -120,26 +116,6 @@ sub BUILD {
   return;
 }
 
-has budget_available => (
-  is       => 'ro',
-  isa      => 'Bool',
-  lazy     => 1,
-  builder  => '_build_budget_available',
-  init_arg => undef,
-);
-
-sub _build_budget_available {
-  # Optional core feature (Langertha > 0.503): probed, not a hard dependency.
-  return eval { require Langertha::Reasoning::BudgetPolicy; 1 } ? 1 : 0;
-}
-
-=attr budget_available
-
-True when the installed core has L<Langertha::Reasoning::BudgetPolicy>, i.e.
-when C<budget_tokens> maps at all.
-
-=cut
-
 sub fallback_budget_points {
   return { low => 2048, medium => 8192, high => 24576 };
 }
@@ -158,7 +134,6 @@ C<none>. Override in a subclass, or set L</budget_points>.
 
 sub budget_policy {
   my ( $self, $model ) = @_;
-  return unless $self->budget_available;
   my $policy = eval {
     my $profile = Langertha::Reasoning::Profile->for_model($model);
     my %opts = $self->has_budget_points
@@ -176,8 +151,8 @@ sub budget_policy {
     my $policy = $reasoning->budget_policy('claude-sonnet-4-6');
 
 The L<Langertha::Reasoning::BudgetPolicy> a budget for C<$model> maps
-through (see L</budget_points>), or nothing when L</budget_available> is
-false or the policy cannot be built.
+through (see L</budget_points>), or nothing when the policy cannot be
+built.
 
 =cut
 
@@ -194,8 +169,8 @@ sub level_for_budget {
     my $level = $reasoning->level_for_budget( 4096, $model );
 
 The normalized level a token budget maps to for C<$model>, or nothing for a
-budget that is not a non-negative integer or when budgets do not map (see
-L</budget_available>).
+budget that is not a non-negative integer or when no policy can be built
+for the model (see L</budget_policy>).
 
 =cut
 

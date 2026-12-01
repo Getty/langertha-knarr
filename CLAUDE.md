@@ -126,8 +126,8 @@ Client → [OpenAI|Anthropic|Ollama|A2A|ACP|AG-UI] → Knarr
 - **Langertha::Knarr::PSGI** — PSGI adapter (buffered streams, same auth + raw passthrough)
 - **Langertha::Knarr::Reasoning** — Anthropic `thinking` / Ollama `think` → normalized `reasoning_effort` (budget_tokens via core BudgetPolicy)
 - **Langertha::Knarr::PassthroughUsage** — reads token usage + model off a copy of a raw passthrough answer (JSON body or SSE/NDJSON frames) for the Langfuse trace; forwarded bytes untouched
-- **Langertha::Knarr::Image** — face image parts (OpenAI image_url, Anthropic image blocks, Ollama images) → core `Langertha::Content::Image`; no-op on a core that cannot write every content format
-- **Langertha::Knarr::Manifest** — `/.well-known/langertha.json` provider manifest from the exposed model surface (needs core `Langertha::Manifest::Builder`, else 404)
+- **Langertha::Knarr::Image** — face image parts (OpenAI image_url, Anthropic image blocks, Ollama images) → core `Langertha::Content::Image`
+- **Langertha::Knarr::Manifest** — `/.well-known/langertha.json` provider manifest from the exposed model surface (core `Langertha::Manifest::Builder`)
 - **Langertha::Knarr::Stack** — router + passthrough + handler chain + proxy key built from one Config (what `knarr start` builds; `with_config` for the next)
 - **Langertha::Knarr::Admin** — `/knarr/admin/` routes (k75): PUT/DELETE config, PATCH keys, GET status; own key (SHA-256 digest, constant-time), per-peer lockout, 1 MiB body limit, pushed layer over the start config, in RAM only; swaps the Stack via `Knarr::_apply_stack`
 - **Langertha::Knarr::Authorizer** — Moose role: identify_f/identify (401/503), authorize (403), visible_models, forwards_client_key (k82)

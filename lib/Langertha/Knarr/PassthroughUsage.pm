@@ -2,7 +2,7 @@ package Langertha::Knarr::PassthroughUsage;
 # ABSTRACT: Token usage and model read off a copy of a raw passthrough answer
 our $VERSION = '1.104';
 use Moose;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 
 =head1 SYNOPSIS
 

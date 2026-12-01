@@ -14,21 +14,8 @@ use Langertha::Knarr::Protocol::Ollama;
 # normalized Request reasoning_effort, which chat_f_args then gates on the
 # reasoning_effort capability exactly as for the OpenAI face (t/29).
 #
-# budget_tokens maps through Langertha::Reasoning::BudgetPolicy, which only a
-# core newer than 0.503 has; those assertions skip on an older core, and the
-# older-core behavior is pinned separately through a subclass that reports
-# the policy absent. Key-free, no network.
-
-my $HAS_POLICY = Langertha::Knarr::Reasoning->new->budget_available;
-
-# A core without BudgetPolicy, on any installed core.
-{
-  package NoPolicyReasoning;
-  use Moose;
-  extends 'Langertha::Knarr::Reasoning';
-  sub _build_budget_available { 0 }
-  __PACKAGE__->meta->make_immutable;
-}
+# budget_tokens maps through Langertha::Reasoning::BudgetPolicy. Key-free, no
+# network.
 
 # Records chat_f args and reports capabilities (t/25 pattern).
 {
@@ -92,7 +79,6 @@ subtest 'Anthropic explicit effort wins over thinking' => sub {
 };
 
 subtest 'Anthropic budget_tokens through BudgetPolicy' => sub {
-  skip_all 'core has no Langertha::Reasoning::BudgetPolicy' unless $HAS_POLICY;
   my %cases = ( 1024 => 'low', 4000 => 'low', 8192 => 'medium', 16000 => 'medium',
     24576 => 'high', 64000 => 'high' );
   for my $budget ( sort { $a <=> $b } keys %cases ) {
@@ -109,16 +95,6 @@ subtest 'Anthropic budget_tokens through BudgetPolicy' => sub {
     ->reasoning_effort, undef, 'a non-integer budget maps to nothing';
 };
 
-subtest 'Anthropic budget_tokens on a core without BudgetPolicy' => sub {
-  my $r = NoPolicyReasoning->new;
-  is anthropic({ thinking => { type => 'enabled', budget_tokens => 8192 } }, reasoning => $r)
-    ->reasoning_effort, undef, 'budget_tokens stays unmapped, no croak';
-  is anthropic({ thinking => { type => 'disabled' } }, reasoning => $r)->reasoning_effort,
-    'none', 'disabled still maps';
-  is anthropic({ thinking => { type => 'adaptive' } }, reasoning => $r)->reasoning_effort,
-    'medium', 'adaptive still maps to the default level';
-};
-
 subtest 'Ollama think' => sub {
   is ollama({ think => JSON::MaybeXS::true() })->reasoning_effort, 'medium',
     'think true maps to the default level';
@@ -131,8 +107,6 @@ subtest 'Ollama think' => sub {
   is ollama({})->reasoning_effort, undef, 'no think, no reasoning_effort';
   is ollama({ think => JSON::MaybeXS::true(), reasoning_effort => 'low' })->reasoning_effort,
     'low', 'an explicit reasoning_effort wins over think';
-  is ollama({ think => JSON::MaybeXS::true() }, reasoning => NoPolicyReasoning->new)
-    ->reasoning_effort, 'medium', 'booleans map without BudgetPolicy too';
 };
 
 subtest 'exact overrides' => sub {
@@ -149,16 +123,13 @@ subtest 'exact overrides' => sub {
   like dies { Langertha::Knarr::Reasoning->new( budget_points => { loud => 1 } ) },
     qr/unknown level 'loud' in budget_points/, 'an unknown budget_points level croaks';
 
-  SKIP: {
-    skip 'core has no Langertha::Reasoning::BudgetPolicy', 2 unless $HAS_POLICY;
-    my $points = Langertha::Knarr::Reasoning->new(
-      budget_points => { low => 1024, medium => 4096, high => 16384 } );
-    is anthropic({ thinking => { type => 'enabled', budget_tokens => 4000 } }, reasoning => $points)
-      ->reasoning_effort, 'medium', 'budget_points override the fallback anchors';
-    is anthropic({ model => 'gemini-2.5-pro', thinking => { type => 'enabled', budget_tokens => 32768 } },
-      reasoning => $points)->reasoning_effort, 'high',
-      '... and a profile range, still clamped to its bounds';
-  }
+  my $points = Langertha::Knarr::Reasoning->new(
+    budget_points => { low => 1024, medium => 4096, high => 16384 } );
+  is anthropic({ thinking => { type => 'enabled', budget_tokens => 4000 } }, reasoning => $points)
+    ->reasoning_effort, 'medium', 'budget_points override the fallback anchors';
+  is anthropic({ model => 'gemini-2.5-pro', thinking => { type => 'enabled', budget_tokens => 32768 } },
+    reasoning => $points)->reasoning_effort, 'high',
+    '... and a profile range, still clamped to its bounds';
 };
 
 subtest 'derived level is capability-gated like an explicit one' => sub {

@@ -5,6 +5,7 @@ use Moo;
 use Time::HiRes qw( gettimeofday tv_interval );
 use Scalar::Util qw( blessed );
 use JSON::MaybeXS ();
+use File::Path ();
 use File::Spec;
 use Log::Any qw( $log );
 use Langertha::Knarr::Image;
@@ -158,13 +159,6 @@ sub _build__json_compact {
   return JSON::MaybeXS->new(canonical => 1, convert_blessed => 1);
 }
 
-sub _timestamp {
-  my ($s, $us) = gettimeofday;
-  my @t = gmtime($s);
-  return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
-    $t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0], int($us/1000));
-}
-
 # Flatten a Langertha::Usage into its canonical token counts. Langertha's
 # value objects carry no TO_JSON, so the object itself would die in the
 # encode below — and since both writers encode inside an eval that only
@@ -252,7 +246,7 @@ sub start_request {
   return undef unless $self->_enabled;
 
   return {
-    timestamp => _timestamp(),
+    timestamp => Langertha::Knarr::Tracing::timestamp(),
     t0        => [gettimeofday],
     model     => $opts{model},
     format    => $opts{format},
@@ -346,10 +340,7 @@ sub _write_file {
   my ($self, $entry, $handle) = @_;
   eval {
     my $dir = $self->log_dir;
-    unless (-d $dir) {
-      require File::Path;
-      File::Path::make_path($dir);
-    }
+    File::Path::make_path($dir) unless -d $dir;
 
     my $model  = $handle->{model}  // 'unknown';
     my $format = $handle->{format} // 'unknown';

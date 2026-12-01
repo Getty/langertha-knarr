@@ -12,15 +12,14 @@ use Test2::V0;
 # after auto-discovery), in the background: the facts must land on the SAME
 # instance the router hands to /api/show and the manifest, a failing or
 # hanging probe must neither crash nor claim anything, each instance is asked
-# once (no retry storm), and a core without the probe (0.503), an engine
-# without metadata, or probe_capabilities: 0 sends no probe request at all.
+# once (no retry storm), and an engine that cannot probe, an engine without
+# metadata, or probe_capabilities: 0 sends no probe request at all.
 #
 # k38: a gateway with hundreds of discovered models must not cost hundreds of
 # identical catalogue downloads. A catalogue format (OpenRouter's /models) is
 # fetched once per endpoint and imported into that endpoint's other instances
-# -- never into another endpoint's, whose catalogue may say otherwise. A core
-# without import_learned_capabilities keeps the per-instance probe (k37);
-# per-model formats (Ollama /api/show) are unchanged.
+# -- never into another endpoint's, whose catalogue may say otherwise.
+# Per-model formats (Ollama /api/show) are unchanged.
 
 BEGIN {
   # Offline discovery (the sync list_models would deadlock against the
@@ -56,21 +55,9 @@ BEGIN {
   __PACKAGE__->meta->make_immutable;
   $INC{'LangerthaX/Engine/TestProbeOpenAI.pm'} = __FILE__;
 
-  # A core with the probe but without import_learned_capabilities (k37 era).
-  package LangerthaX::Engine::TestProbeNoImport;
-  use Moose;
-  extends 'Langertha::Engine::OpenRouter';
-  sub list_models { [] }
-  sub can {
-    my ($self, $method) = @_;
-    return undef if $method eq 'import_learned_capabilities';
-    return $self->SUPER::can($method);
-  }
-  __PACKAGE__->meta->make_immutable;
-  $INC{'LangerthaX/Engine/TestProbeNoImport.pm'} = __FILE__;
-
-  # What Knarr sees on Langertha 0.503: no probe_model_capabilities_f.
-  package LangerthaX::Engine::TestProbeOldCore;
+  # An engine that cannot probe: no probe_model_capabilities_f, as on a
+  # LangerthaX engine that does not compose core's Role::Capabilities.
+  package LangerthaX::Engine::TestProbeNoProbe;
   use Moose;
   extends 'Langertha::Engine::Ollama';
   sub list_models { [] }
@@ -80,7 +67,7 @@ BEGIN {
     return $self->SUPER::can($method);
   }
   __PACKAGE__->meta->make_immutable;
-  $INC{'LangerthaX/Engine/TestProbeOldCore.pm'} = __FILE__;
+  $INC{'LangerthaX/Engine/TestProbeNoProbe.pm'} = __FILE__;
 }
 
 use HTTP::Request;
@@ -95,11 +82,6 @@ use Langertha::Knarr;
 use Langertha::Knarr::Config;
 use Langertha::Knarr::Router;
 use Langertha::Knarr::Handler::Router;
-
-my $core_probe  = Langertha::Engine::Ollama->can('probe_model_capabilities_f') ? 1 : 0;
-my $core_vision = eval { require Langertha::Role::ImageInput; 1 } ? 1 : 0;
-my $core_manifest = eval { require Langertha::Manifest::Builder; 1 } ? 1 : 0;
-note $core_probe ? 'core can probe' : 'core has no probe (0.503): only the gate is tested';
 
 my $json = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
 my $loop = IO::Async::Loop->new;
@@ -202,21 +184,21 @@ sub image_input_in_manifest {
 
 sub probe_paths { [ sort map { $_->{path} } @requests ] }
 
-# --- Gate: no probe on a core without it, none on engines without metadata,
-#     none when probe_capabilities is off. Runs on every core.
-subtest 'no probe request without a probing core, engine or opt-in' => sub {
+# --- Gate: no probe on an engine that cannot probe, none on engines without
+#     metadata, none when probe_capabilities is off.
+subtest 'no probe request without a probing engine, metadata or opt-in' => sub {
   @requests = ();
   my ($knarr) = knarr_for(
     auto_discover => 1,
     models => {
-      'old-core' => { engine => 'TestProbeOldCore', model => 'llava', url => $up },
+      'no-probe' => { engine => 'TestProbeNoProbe', model => 'llava', url => $up },
       'gpt'      => { engine => 'TestProbeOpenAI', model => 'gpt-5.6', api_key => 'sk-test', url => "$up/v1" },
     },
   );
   $knarr->start;
   is $knarr->_capability_probe->get, 0, 'start ran the probe step: nothing to probe';
   is \@requests, [], 'no request reached the upstream';
-  ok !show( $knarr, 'old-core' )->{vision}, 'old core: no vision claimed';
+  ok !show( $knarr, 'no-probe' )->{vision}, 'engine without probe: no vision claimed';
 
   @requests = ();
   my ($off) = knarr_for(
@@ -227,21 +209,7 @@ subtest 'no probe request without a probing core, engine or opt-in' => sub {
   is $off->_capability_probe->get, 0, 'probe_capabilities: 0 probes nothing';
   is \@requests, [], 'probe_capabilities: 0 sends no request';
   ok !show( $off, 'llava' )->{vision}, 'probe_capabilities: 0: static answer, no vision';
-
-  unless ($core_probe) {
-    @requests = ();
-    my ($real) = knarr_for(
-      models => { 'llava' => { engine => 'Ollama', model => 'llava', url => $up } } );
-    $real->start;
-    is $real->_capability_probe->get, 0, 'installed core without probe: nothing probed';
-    is \@requests, [], 'installed core without probe: no request';
-  }
 };
-
-unless ( $core_probe && $core_vision ) {
-  done_testing;
-  exit;
-}
 
 subtest 'startup probe teaches /api/show and the manifest' => sub {
   @requests = ();
@@ -264,8 +232,7 @@ subtest 'startup probe teaches /api/show and the manifest' => sub {
 
   # Before the probe: the static tables say no, and the manifest caches that.
   ok !( $router->resolve('llava') )[0]->supports('image_input'), 'before the probe: no image_input';
-  ok !image_input_in_manifest( $knarr, 'llava' ), 'before the probe: manifest without image_input'
-    if $core_manifest;
+  ok !image_input_in_manifest( $knarr, 'llava' ), 'before the probe: manifest without image_input';
 
   $knarr->start;
   my $start = time;
@@ -301,12 +268,10 @@ subtest 'startup probe teaches /api/show and the manifest' => sub {
   is !!show( $knarr, 'gpt' )->{vision}, !!$gpt->supports('image_input'),
     'engine without metadata keeps its static answer';
 
-  if ($core_manifest) {
-    ok image_input_in_manifest( $knarr, 'llava' ),   'manifest publishes image_input after the probe';
-    ok image_input_in_manifest( $knarr, 'or-vision' ), 'manifest: gateway vision model';
-    ok !image_input_in_manifest( $knarr, 'llama' ),  'manifest: text model without image_input';
-    ok !image_input_in_manifest( $knarr, 'broken' ), 'manifest: failed probe claims nothing';
-  }
+  ok image_input_in_manifest( $knarr, 'llava' ),     'manifest publishes image_input after the probe';
+  ok image_input_in_manifest( $knarr, 'or-vision' ), 'manifest: gateway vision model';
+  ok !image_input_in_manifest( $knarr, 'llama' ),    'manifest: text model without image_input';
+  ok !image_input_in_manifest( $knarr, 'broken' ),   'manifest: failed probe claims nothing';
 
   # No retry storm: a second pass asks nobody again, failed ones included.
   my $before = @requests;
@@ -314,29 +279,7 @@ subtest 'startup probe teaches /api/show and the manifest' => sub {
   is scalar(@requests), $before, 'second pass: no request';
 };
 
-my $core_share = Langertha::Engine::OpenRouter->can('import_learned_capabilities') ? 1 : 0;
-note $core_share ? 'core can share a catalogue' : 'core cannot import: per-instance probing only';
-
 sub catalogue_fetches { scalar grep { $_->{path} eq $_[0] } @requests }
-
-subtest 'a core without import_learned_capabilities probes every instance (k37)' => sub {
-  @requests = ();
-  my (undef, $router) = knarr_for(
-    models => {
-      'ni-vis' => { engine => 'TestProbeNoImport', model => 'vendor/vis', url => "$up/api/v1", api_key => 'sk-test' },
-      'ni-txt' => { engine => 'TestProbeNoImport', model => 'vendor/txt', url => "$up/api/v1", api_key => 'sk-test' },
-    },
-  );
-  is $router->probe_capabilities_f( loop => $loop )->get, 2, 'both instances probed';
-  is catalogue_fetches('/api/v1/models'), 2, 'one catalogue fetch per instance, as before';
-  ok +( $router->resolve('ni-vis') )[0]->supports('image_input'), 'vision model learned';
-  ok !( $router->resolve('ni-txt') )[0]->supports('image_input'), 'text model learned';
-};
-
-unless ($core_share) {
-  done_testing;
-  exit;
-}
 
 subtest '300 discovered gateway models: one catalogue fetch' => sub {
   @requests = ();

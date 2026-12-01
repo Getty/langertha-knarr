@@ -3,12 +3,12 @@ our $VERSION = '1.104';
 # ABSTRACT: Automatic Langfuse tracing per proxy request
 use Moo;
 use Time::HiRes qw( gettimeofday );
-use Carp qw( croak );
 use Scalar::Util qw( blessed looks_like_number );
 use JSON::MaybeXS ();
 use Langertha::Usage;
 use MIME::Base64 qw( encode_base64 );
 use Log::Any qw( $log );
+use Langertha::Knarr::Config ();
 use Langertha::Knarr::Image;
 use HTTP::Request ();
 use Net::Async::HTTP;
@@ -156,8 +156,8 @@ has _enabled => (
 sub _build__enabled {
   my ($self) = @_;
   my $lf = $self->config->langfuse;
-  my $pub = $lf->{public_key} // _strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
-  my $sec = $lf->{secret_key} // _strip_quotes($ENV{LANGFUSE_SECRET_KEY});
+  my $pub = $lf->{public_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
+  my $sec = $lf->{secret_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_SECRET_KEY});
   return ($pub && $sec) ? 1 : 0;
 }
 
@@ -168,7 +168,7 @@ has _public_key => (
 
 sub _build__public_key {
   my ($self) = @_;
-  return $self->config->langfuse->{public_key} // _strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
+  return $self->config->langfuse->{public_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
 }
 
 has _secret_key => (
@@ -178,7 +178,7 @@ has _secret_key => (
 
 sub _build__secret_key {
   my ($self) = @_;
-  return $self->config->langfuse->{secret_key} // _strip_quotes($ENV{LANGFUSE_SECRET_KEY});
+  return $self->config->langfuse->{secret_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_SECRET_KEY});
 }
 
 has _url => (
@@ -202,8 +202,8 @@ C<KNARR_TRACE_NAME> env var, or the default C<knarr-proxy>.
 sub _build_trace_name {
   my ($self) = @_;
   return $self->config->langfuse->{trace_name}
-    // _strip_quotes($ENV{LANGFUSE_TRACE_NAME})
-    // _strip_quotes($ENV{KNARR_TRACE_NAME})
+    // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_TRACE_NAME})
+    // Langertha::Knarr::Config::strip_quotes($ENV{KNARR_TRACE_NAME})
     // 'knarr-proxy';
 }
 
@@ -236,7 +236,7 @@ sub BUILD {
 
 sub _build__url {
   my ($self) = @_;
-  return $self->config->langfuse->{url} // _strip_quotes($ENV{LANGFUSE_URL}) // _strip_quotes($ENV{LANGFUSE_BASE_URL}) // 'https://cloud.langfuse.com';
+  return $self->config->langfuse->{url} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_URL}) // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_BASE_URL}) // 'https://cloud.langfuse.com';
 }
 
 has _batch => (
@@ -248,14 +248,6 @@ has _json => (
   is      => 'lazy',
   builder => '_build__json',
 );
-
-# Strip surrounding quotes from env values (Docker --env-file includes them literally)
-sub _strip_quotes {
-  my $v = shift;
-  return $v unless defined $v;
-  $v =~ s/^["']|["']$//g;
-  return $v;
-}
 
 sub _build__json {
   return JSON::MaybeXS->new(utf8 => 1, convert_blessed => 1);
@@ -298,12 +290,23 @@ sub _uuid {
   );
 }
 
-sub _timestamp {
+sub timestamp {
   my ($s, $us) = @_ ? @_ : gettimeofday;
   my @t = gmtime($s);
   return sprintf("%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
     $t[5]+1900, $t[4]+1, $t[3], $t[2], $t[1], $t[0], int($us/1000));
 }
+
+=func timestamp
+
+    my $now  = Langertha::Knarr::Tracing::timestamp();
+    my $then = Langertha::Knarr::Tracing::timestamp( $seconds, $microseconds );
+
+Returns a UTC ISO-8601 stamp with milliseconds (C<2026-01-31T12:00:00.123Z>)
+for the given C<gettimeofday> pair, or for now without arguments. A
+function, not a method; nothing is exported.
+
+=cut
 
 # The instant $start_hires + $delta_seconds, as a gettimeofday pair that
 # either transport formats. Turns the deltas an engine measured
@@ -489,7 +492,7 @@ sub start_trace {
   return undef unless $self->_enabled;
 
   my @hires    = $opts{start_hires} ? @{ $opts{start_hires} } : gettimeofday;
-  my $now      = _timestamp(@hires);
+  my $now      = timestamp(@hires);
   # Image objects (k33) carry no TO_JSON and would fail the batch encode.
   my $input    = Langertha::Knarr::Image::plain_messages( $opts{messages} );
 
@@ -646,7 +649,7 @@ sub end_trace {
   return unless $trace_info;
 
   my @now  = gettimeofday;
-  my $now  = _timestamp(@now);
+  my $now  = timestamp(@now);
   my $otel = $self->transport eq 'otel';
 
   if ( $opts{error} && $otel ) {
@@ -719,8 +722,8 @@ sub end_trace {
         body      => {
           id      => $trace_info->{gen_id},
           output  => $opts{output},
-          endTime => _timestamp(@$end_at),
-          defined $completion_at ? (completionStartTime => _timestamp(@$completion_at)) : (),
+          endTime => timestamp(@$end_at),
+          defined $completion_at ? (completionStartTime => timestamp(@$completion_at)) : (),
           $opts{model} ? (model => $opts{model}) : (),
           # Langfuse v2 reads usage and drops usageDetails; v3 reads both,
           # usageDetails overriding usage.
@@ -924,7 +927,7 @@ sub _otel_spans {
         $error ? () : (
           'langfuse.observation.output'                => $rec->{output},
           'langfuse.observation.completion_start_time' =>
-            $rec->{completion_start} ? _timestamp( @{ $rec->{completion_start} } ) : undef,
+            $rec->{completion_start} ? timestamp( @{ $rec->{completion_start} } ) : undef,
           'langfuse.observation.usage_details'         => $rec->{usage},
           map { ( 'langfuse.observation.metadata.'.$_ => $gen_meta->{$_} ) } sort keys %$gen_meta,
         ),

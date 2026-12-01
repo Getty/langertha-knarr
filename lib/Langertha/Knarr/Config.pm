@@ -355,7 +355,7 @@ C<logging.file> in config or C<KNARR_LOG_FILE> environment variable.
 
 sub _build_log_file {
   my ($self) = @_;
-  return ( $self->_section('logging') // {} )->{file} // _strip_quotes($ENV{KNARR_LOG_FILE}) // undef;
+  return ( $self->_section('logging') // {} )->{file} // strip_quotes($ENV{KNARR_LOG_FILE}) // undef;
 }
 
 has log_dir => (
@@ -372,7 +372,7 @@ C<logging.dir> in config or C<KNARR_LOG_DIR> environment variable.
 
 sub _build_log_dir {
   my ($self) = @_;
-  return ( $self->_section('logging') // {} )->{dir} // _strip_quotes($ENV{KNARR_LOG_DIR}) // undef;
+  return ( $self->_section('logging') // {} )->{dir} // strip_quotes($ENV{KNARR_LOG_DIR}) // undef;
 }
 
 has langfuse => (
@@ -416,7 +416,7 @@ read, and L</validate> reports it.
 
 sub _build_langfuse_transport {
   my ($self) = @_;
-  my $value = $self->langfuse->{transport} // _strip_quotes($ENV{KNARR_LANGFUSE_TRANSPORT});
+  my $value = $self->langfuse->{transport} // strip_quotes($ENV{KNARR_LANGFUSE_TRANSPORT});
   return 'ingestion' unless defined $value && length $value;
   croak "langfuse.transport '$value' must be ingestion or otel"
     unless $value =~ /\A(?:ingestion|otel)\z/i;
@@ -443,7 +443,7 @@ non-negative number croaks when read, and L</validate> reports it.
 sub _build_langfuse_timeout {
   my ($self) = @_;
   return _seconds( 'langfuse.timeout' =>
-    $self->langfuse->{timeout} // _strip_quotes($ENV{KNARR_LANGFUSE_TIMEOUT}), 15 );
+    $self->langfuse->{timeout} // strip_quotes($ENV{KNARR_LANGFUSE_TIMEOUT}), 15 );
 }
 
 has proxy_api_key => (
@@ -565,7 +565,7 @@ C<KNARR_REMOTE_CONFIG>; C<knarr start --remote-config> sets it too.
 sub _build_remote_config {
   my ($self) = @_;
   my $value = $self->data->{remote_config};
-  $value = _strip_quotes($ENV{KNARR_REMOTE_CONFIG}) unless defined $value;
+  $value = strip_quotes($ENV{KNARR_REMOTE_CONFIG}) unless defined $value;
   return 0 unless defined $value && length $value;
   return !$value || $value =~ /\A(?:false|no|off)\z/i ? 0 : 1;
 }
@@ -877,7 +877,7 @@ card says C<Langertha Knarr Agent>.
 
 sub _build_a2a_name {
   my ($self) = @_;
-  return ( $self->_section('a2a') // {} )->{name} // _strip_quotes($ENV{KNARR_A2A_NAME}) // undef;
+  return ( $self->_section('a2a') // {} )->{name} // strip_quotes($ENV{KNARR_A2A_NAME}) // undef;
 }
 
 has a2a_description => (
@@ -896,7 +896,7 @@ variable. When not set, Knarr's default description applies.
 
 sub _build_a2a_description {
   my ($self) = @_;
-  return ( $self->_section('a2a') // {} )->{description} // _strip_quotes($ENV{KNARR_A2A_DESCRIPTION}) // undef;
+  return ( $self->_section('a2a') // {} )->{description} // strip_quotes($ENV{KNARR_A2A_DESCRIPTION}) // undef;
 }
 
 sub protocol_args {
@@ -939,7 +939,7 @@ L</validate> reports it.
 sub _build_upstream_timeout {
   my ($self) = @_;
   return _seconds( upstream_timeout =>
-    $self->data->{upstream_timeout} // _strip_quotes($ENV{KNARR_UPSTREAM_TIMEOUT}), 300 );
+    $self->data->{upstream_timeout} // strip_quotes($ENV{KNARR_UPSTREAM_TIMEOUT}), 300 );
 }
 
 has upstream_stall_timeout => (
@@ -962,7 +962,7 @@ L</upstream_timeout>.
 sub _build_upstream_stall_timeout {
   my ($self) = @_;
   return _seconds( upstream_stall_timeout =>
-    $self->data->{upstream_stall_timeout} // _strip_quotes($ENV{KNARR_UPSTREAM_STALL_TIMEOUT}), 120 );
+    $self->data->{upstream_stall_timeout} // strip_quotes($ENV{KNARR_UPSTREAM_STALL_TIMEOUT}), 120 );
 }
 
 has probe_capabilities => (
@@ -978,8 +978,8 @@ LM Studio, T-Systems, Ollama, llama.cpp; Langertha core's C<probe_model_capabili
 which capabilities its model has, once at startup, after auto-discovery. What
 it learns (today: whether the model sees images) then shows as C<vision> in
 C<POST /api/show> and as C<image_input> in the provider manifest. Engines
-without such metadata and a Langertha too old to probe (0.503) send nothing.
-A failed probe is logged and changes nothing. Set C<0> (or
+without such metadata send nothing. A failed probe is logged and changes
+nothing. Set C<0> (or
 C<KNARR_PROBE_CAPABILITIES=0>) to never send these requests. See
 L<Langertha::Knarr::Router/probe_capabilities_f>.
 
@@ -989,7 +989,7 @@ sub _build_probe_capabilities {
   my ($self) = @_;
   my $value = $self->data->{probe_capabilities};
   unless ( defined $value ) {
-    $value = _strip_quotes($ENV{KNARR_PROBE_CAPABILITIES});
+    $value = strip_quotes($ENV{KNARR_PROBE_CAPABILITIES});
     return 1 unless defined $value && length $value;
   }
   return !$value || $value =~ /\A(?:false|no|off)\z/i ? 0 : 1;
@@ -1012,7 +1012,7 @@ not a non-negative number croaks when read, and L</validate> reports it.
 sub _build_probe_timeout {
   my ($self) = @_;
   return _seconds( probe_timeout =>
-    $self->data->{probe_timeout} // _strip_quotes($ENV{KNARR_PROBE_TIMEOUT}), 10 );
+    $self->data->{probe_timeout} // strip_quotes($ENV{KNARR_PROBE_TIMEOUT}), 10 );
 }
 
 has workers => (
@@ -1033,7 +1033,7 @@ croaks when read, and L</validate> reports it.
 
 sub _build_workers {
   my ($self) = @_;
-  my $value = $self->data->{workers} // _strip_quotes($ENV{KNARR_WORKERS});
+  my $value = $self->data->{workers} // strip_quotes($ENV{KNARR_WORKERS});
   return 1 unless defined $value && length $value;
   croak "workers '$value' must be a whole number of 1 or more"
     unless $value =~ /\A[1-9][0-9]*\z/;
@@ -1425,13 +1425,22 @@ sub generate_config {
   return join("\n", @lines) . "\n";
 }
 
-# Strip surrounding quotes from env values (Docker --env-file includes them literally)
-sub _strip_quotes {
+sub strip_quotes {
   my $v = shift;
   return $v unless defined $v;
   $v =~ s/^["']|["']$//g;
   return $v;
 }
+
+=func strip_quotes
+
+    my $value = Langertha::Knarr::Config::strip_quotes( $ENV{KNARR_LOG_FILE} );
+
+Returns an environment value without a leading and a trailing quote (C<">
+or C<'>): Docker's C<--env-file> passes them on literally. C<undef> stays
+C<undef>. A function, not a method; nothing is exported.
+
+=cut
 
 =seealso
 

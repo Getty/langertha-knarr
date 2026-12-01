@@ -742,9 +742,7 @@ Ollama endpoints under Knarr's public URL, every configured and
 auto-discovered model with its capabilities, and `api_key` auth when a
 proxy key is set (the route then needs the key). Upstream URLs, keys and
 passthrough targets are never published. The public URL is `public_url:`
-(or `KNARR_PUBLIC_URL`), else taken from the request's `Host` header. It
-needs a Langertha with `Langertha::Manifest`; with an older one the route
-answers `404`.
+(or `KNARR_PUBLIC_URL`), else taken from the request's `Host` header.
 
 ## Use Cases
 

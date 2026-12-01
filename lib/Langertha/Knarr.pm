@@ -3,14 +3,13 @@ package Langertha::Knarr;
 our $VERSION = '1.104';
 use Moose;
 use Future;
-use Future::AsyncAwait;
 use Future::Exception;
 use IO::Async::Loop;
 use IO::Async::Resolver;
 use Net::Async::HTTP;
 use Net::Async::HTTP::Server;
 use HTTP::Response;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Data::UUID;
 use Module::Runtime qw( use_module );
 use Scalar::Util qw( blessed );
@@ -112,9 +111,6 @@ carries configuration: no upstream URL, key, key variable name, engine
 class or passthrough target. Under token auth
 (L<Langertha::Knarr::Authorizer::Token>) it answers C<403>: it describes
 every model of the Knarr, and a token is for one.
-
-The manifest needs a Langertha that ships L<Langertha::Manifest::Builder>;
-with an older one the route answers C<404> with a JSON error.
 
 =head1 ADMIN ROUTES
 
@@ -1955,10 +1951,10 @@ sub _simple_show {
     if !$caps || $caps->supports('tools_native') || $caps->supports('tools_hermes');
   # "vision" from core's model-scoped image_input (core k266, ADR 0019),
   # evaluated for the upstream model: the router builds one engine per model,
-  # so its chat_model is the model this name is sent to. A core without the
-  # flag (0.503) cannot tell, so no claim; nor without a routed engine.
+  # so its chat_model is the model this name is sent to. No claim without a
+  # routed engine.
   push @capabilities, 'vision'
-    if $caps && _image_input_known() && eval { $caps->supports('image_input') };
+    if $caps && eval { $caps->supports('image_input') };
   my $context_length = blessed($engine) && $engine->can('get_context_size')
     ? eval { $engine->get_context_size } : undef;
 
@@ -1966,14 +1962,6 @@ sub _simple_show {
     capabilities => \@capabilities,
     ( defined $context_length ? ( context_length => $context_length ) : () ),
   } );
-}
-
-# True when the installed Langertha core knows the image_input capability
-# (Langertha::Role::ImageInput contributes it). Checked once per process.
-my $IMAGE_INPUT_KNOWN;
-sub _image_input_known {
-  $IMAGE_INPUT_KNOWN //= eval { require Langertha::Role::ImageInput; 1 } ? 1 : 0;
-  return $IMAGE_INPUT_KNOWN;
 }
 
 sub _action_manifest {
@@ -1995,10 +1983,6 @@ sub manifest_response {
     my ($status, $message) = @_;
     return ( $status, $self->_json->encode({ error => { message => $message } }) );
   };
-  return $error->( 404, 'provider manifest not available: the installed Langertha'
-    . ' has no Langertha::Manifest::Builder' )
-    unless Langertha::Knarr::Manifest->available;
-
   my $base_url = $self->public_url;
   unless ( defined $base_url && length $base_url ) {
     my $host = $request{host} // '';

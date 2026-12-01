@@ -4,14 +4,13 @@ our $VERSION = '1.104';
 use Moose;
 use URI;
 use Log::Any qw( $log );
+use Langertha::Manifest::Builder;
 
 =head1 SYNOPSIS
 
     # Used by Langertha::Knarr itself; see Langertha::Knarr/MANIFEST.
     my $manifest = Langertha::Knarr::Manifest->new( knarr => $knarr );
-    if ( Langertha::Knarr::Manifest->available ) {
-        print $manifest->build('https://knarr.example')->to_json;
-    }
+    print $manifest->build('https://knarr.example')->to_json;
 
 =head1 DESCRIPTION
 
@@ -70,22 +69,6 @@ has _cache => (
   is => 'rw',
 );
 
-my $AVAILABLE;
-
-sub available {
-  $AVAILABLE //= eval { require Langertha::Manifest::Builder; 1 } ? 1 : 0;
-  return $AVAILABLE;
-}
-
-=method available
-
-    Langertha::Knarr::Manifest->available;
-
-True when the installed Langertha has L<Langertha::Manifest::Builder>.
-Checked once per process; the manifest is a runtime-optional feature.
-
-=cut
-
 sub build {
   my ( $self, $base_url ) = @_;
   $base_url =~ s{/+\z}{};
@@ -142,8 +125,7 @@ sub build {
     my $manifest = $knarr_manifest->build($public_base_url);
 
 Returns a validated L<Langertha::Manifest> for the given public base URL.
-Croaks when the URL is not a valid manifest URL. Call only when
-L</available> is true.
+Croaks when the URL is not a valid manifest URL.
 
 =cut
 

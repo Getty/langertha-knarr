@@ -3,7 +3,7 @@ package Langertha::Knarr::Handler::ACPClient;
 our $VERSION = '1.104';
 use Moose;
 use Future::AsyncAwait;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use HTTP::Request;
 use Langertha::Knarr::Response;
 

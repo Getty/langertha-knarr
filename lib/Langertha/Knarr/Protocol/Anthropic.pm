@@ -19,7 +19,7 @@ C<content_block_stop>, C<message_delta>, C<message_stop>.
 =cut
 our $VERSION = '1.104';
 use Moose;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Time::HiRes qw( time );
 use Langertha::Knarr::Request;
 use Langertha::Knarr::Response;
@@ -45,7 +45,6 @@ with 'Langertha::Knarr::Protocol';
 # frames around the stream — the runtime will call format_stream_open / _close.
 # ----------------------
 
-has _json => ( is => 'ro', default => sub { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) } );
 # Tool arguments become a JSON string inside an event that _json encodes to
 # UTF-8, so they are encoded to characters here, not to bytes.
 has _args_json => ( is => 'ro', default => sub { JSON::MaybeXS->new( canonical => 1 ) } );
@@ -91,9 +90,9 @@ sub manifest_endpoint {
       temperature response_size reasoning_effort
       image_input
     )],
-    # image blocks become Langertha::Content::Image objects (k33); an older
-    # core gets them as sent, readable only by Anthropic-shape engines.
-    image_content_formats => Langertha::Knarr::Image::content_formats(qw( anthropic )),
+    # image blocks become Langertha::Content::Image objects (k33) that core
+    # writes in any engine's format.
+    image_content_formats => Langertha::Knarr::Image::content_formats(),
   };
 }
 

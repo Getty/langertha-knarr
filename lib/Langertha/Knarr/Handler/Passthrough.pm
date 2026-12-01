@@ -6,7 +6,7 @@ use Future;
 use Future::AsyncAwait;
 use HTTP::Request;
 use URI;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Langertha::Knarr::Stream;
 use Langertha::Knarr::Response;
 use Langertha::ToolCall;

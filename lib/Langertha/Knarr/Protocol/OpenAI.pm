@@ -26,18 +26,13 @@ C<message.tool_calls> with C<finish_reason: "tool_calls">.
 =cut
 our $VERSION = '1.104';
 use Moose;
-use JSON::MaybeXS;
+use JSON::MaybeXS ();
 use Time::HiRes qw( time );
 use Langertha::Knarr::Request;
 use Langertha::Knarr::Response;
 use Langertha::Knarr::Image;
 
 with 'Langertha::Knarr::Protocol';
-
-has _json => (
-  is => 'ro',
-  default => sub { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) },
-);
 
 # Tool arguments become a JSON string inside a chunk that _json encodes to
 # UTF-8, so they are encoded to characters here, not to bytes.
@@ -70,9 +65,8 @@ sub manifest_endpoint {
       image_input
     )],
     # image_url parts become Langertha::Content::Image objects (k33) that
-    # core writes in any engine's format; an older core without that gets
-    # them as sent, readable by OpenAI-shape engines and Gemini.
-    image_content_formats => Langertha::Knarr::Image::content_formats(qw( openai gemini )),
+    # core writes in any engine's format.
+    image_content_formats => Langertha::Knarr::Image::content_formats(),
   };
 }
 

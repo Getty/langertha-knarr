@@ -8,6 +8,7 @@ use Scalar::Util qw( blessed refaddr );
 use Future;
 use Future::Utils qw( fmap_void );
 use Langertha ();
+use Langertha::ModelProbe;
 use Langertha::Knarr::Handler::Passthrough;
 
 =head1 SYNOPSIS
@@ -439,9 +440,9 @@ them up without further work.
 
 Every model L</list_models> shows is resolved (running auto-discovery first
 when it is enabled and has not run yet), and every distinct engine instance
-behind them is covered. An instance is skipped when the installed core has no
-probe (Langertha 0.503), when its engine implements none
-(C<model_metadata_format> is undefined: only OpenRouter, Mistral, LM Studio,
+behind them is covered. An instance is skipped when its engine cannot probe
+(it has no C<probe_model_capabilities_f>, or its
+C<model_metadata_format> is undefined: only OpenRouter, Mistral, LM Studio,
 T-Systems, Ollama and llama.cpp read model metadata; the others would answer
 C<{}> without a request anyway), when it has no model to ask about, or when
 it was covered before. Calling the method again therefore covers only engine
@@ -461,8 +462,7 @@ a request. A gateway with hundreds of discovered models costs one request.
 Facts never cross endpoints: two OpenRouter entries with different URLs are
 two catalogues. An instance that appears on an endpoint whose catalogue was
 already learned imports it; after a failed catalogue probe the next call
-asks again for the new instances only. A core without
-C<import_learned_capabilities> probes every instance on its own, as below.
+asks again for the new instances only.
 
 =item * A per-model document (Ollama C</api/show>, llama.cpp) is asked once
 per instance, for that instance's upstream model.
@@ -563,13 +563,11 @@ sub probe_capabilities_f {
     ->then(sub { Future->done($covered) });
 }
 
-# True when the engine's metadata document is a catalogue AND the core can
-# hand learned facts to another instance (k38). Either missing: per-instance
-# probing as before (k37).
+# True when the engine's metadata document is a catalogue: one request
+# answers for every model of its endpoint (k38). Else per-instance probing
+# (k37).
 sub _shares_catalogue {
   my ($self, $engine) = @_;
-  return 0 unless $engine->can('import_learned_capabilities');
-  return 0 unless eval { require Langertha::ModelProbe; Langertha::ModelProbe->can('is_catalogue') };
   return eval { Langertha::ModelProbe->is_catalogue( $engine->model_metadata_format ) } ? 1 : 0;
 }
 

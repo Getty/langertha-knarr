@@ -37,8 +37,7 @@ JSON object per line. The final chunk has C<done: true>.
 =cut
 our $VERSION = '1.104';
 use Moose;
-use JSON::MaybeXS;
-use Time::HiRes qw( time );
+use JSON::MaybeXS ();
 use POSIX qw( strftime );
 use Scalar::Util ();
 use Langertha::Knarr::Request;
@@ -57,8 +56,6 @@ with 'Langertha::Knarr::Protocol';
 #            { model, created_at, response, done, ... }
 # Content-Type stays application/x-ndjson (or application/json with chunked).
 # ----------------------
-
-has _json => ( is => 'ro', default => sub { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) } );
 
 has reasoning => (
   is      => 'ro',
@@ -105,8 +102,8 @@ sub manifest_endpoint {
       image_input
     )],
     # A message's images array becomes Langertha::Content::Image objects
-    # (k33); an older core gets it as sent, read only by native Ollama.
-    image_content_formats => Langertha::Knarr::Image::content_formats(qw( ollama )),
+    # (k33) that core writes in any engine's format.
+    image_content_formats => Langertha::Knarr::Image::content_formats(),
   };
 }
 
@@ -151,8 +148,8 @@ sub parse_chat_request {
   elsif ( defined $data->{prompt} ) {
     my %msg = ( role => 'user', content => $data->{prompt} );
     # /api/generate carries images on the request, not a message (k34).
-    # They go onto the user message in Ollama's message shape: translated
-    # like chat images, or as sent on an older core.
+    # They go onto the user message in Ollama's message shape and are
+    # translated like chat images.
     $msg{images} = $data->{images}
       if ref $data->{images} eq 'ARRAY' && @{ $data->{images} };
     @msgs = @{ Langertha::Knarr::Image::ollama_messages( [ \%msg ] ) };

@@ -20,9 +20,6 @@ sequence into a single response body for non-streaming clients.
 =cut
 our $VERSION = '1.104';
 use Moose;
-use JSON::MaybeXS;
-use Data::UUID;
-use Time::HiRes qw( time );
 use Langertha::Knarr::Request;
 use Langertha::Knarr::Response;
 
@@ -46,9 +43,6 @@ with 'Langertha::Knarr::Protocol';
 #   RUN_FINISHED           { type, threadId, runId }
 #   RUN_ERROR              { type, message, code }
 # ---------------------------------------------------------------------------
-
-has _json => ( is => 'ro', default => sub { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) } );
-has _uuid => ( is => 'ro', default => sub { Data::UUID->new } );
 
 sub protocol_name { 'agui' }
 

@@ -3,7 +3,6 @@ package Langertha::Knarr::Handler::Raider;
 our $VERSION = '1.104';
 use Moose;
 use Future::AsyncAwait;
-use Storable qw( dclone );
 use Langertha::Knarr::Response;
 
 with 'Langertha::Knarr::Handler';

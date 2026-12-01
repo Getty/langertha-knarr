@@ -46,9 +46,7 @@ L</agent_description> are then not used).
 our $VERSION = '1.104';
 use Moose;
 use Carp qw( croak );
-use JSON::MaybeXS;
-use Data::UUID;
-use Time::HiRes qw( time );
+use JSON::MaybeXS ();
 use Langertha::Knarr::Request;
 use Langertha::Knarr::Response;
 use Langertha::Knarr ();
@@ -71,9 +69,6 @@ with 'Langertha::Knarr::Protocol';
 #   data: {"jsonrpc":"2.0","id":<reqid>,"result":{"id":"<task>","artifact":{"parts":[{"type":"text","text":"Hi"}], "index":0,"append":true}, "final":false}}\n\n
 #   data: {"jsonrpc":"2.0","id":<reqid>,"result":{"id":"<task>","status":{"state":"completed"},"final":true}}\n\n
 # ---------------------------------------------------------------------------
-
-has _json => ( is => 'ro', default => sub { JSON::MaybeXS->new( utf8 => 1, canonical => 1 ) } );
-has _uuid => ( is => 'ro', default => sub { Data::UUID->new } );
 
 has agent_name => (
   is => 'ro',

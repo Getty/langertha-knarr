@@ -5,7 +5,6 @@ use Moo;
 with 'Langertha::Knarr::CLI::Role::GlobalOptions';
 use MooX::Cmd;
 use MooX::Options protect_argv => 0, usage_string => 'USAGE: knarr start [options]';
-use Log::Any qw( $log );
 use Log::Any::Adapter;
 
 =head1 DESCRIPTION
@@ -269,9 +268,9 @@ sub execute {
   }
 
   # Langfuse tracing status
-  my $lf_pub = $config->langfuse->{public_key} // _strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
-  my $lf_sec = $config->langfuse->{secret_key} // _strip_quotes($ENV{LANGFUSE_SECRET_KEY});
-  my $lf_url = $config->langfuse->{url} // _strip_quotes($ENV{LANGFUSE_URL}) // _strip_quotes($ENV{LANGFUSE_BASE_URL}) // 'https://cloud.langfuse.com';
+  my $lf_pub = $config->langfuse->{public_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_PUBLIC_KEY});
+  my $lf_sec = $config->langfuse->{secret_key} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_SECRET_KEY});
+  my $lf_url = $config->langfuse->{url} // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_URL}) // Langertha::Knarr::Config::strip_quotes($ENV{LANGFUSE_BASE_URL}) // 'https://cloud.langfuse.com';
   if ($lf_pub && $lf_sec) {
     _log("Langfuse: enabled -> $lf_url (" . $config->langfuse_transport . ")");
   } else {
@@ -400,12 +399,5 @@ sub _workers {
 
 sub _log { print STDERR "[knarr] $_[0]\n" }
 sub _err { print STDERR "[knarr] ERROR: $_[0]\n" }
-
-sub _strip_quotes {
-  my $v = shift;
-  return $v unless defined $v;
-  $v =~ s/^["']|["']$//g;
-  return $v;
-}
 
 1;

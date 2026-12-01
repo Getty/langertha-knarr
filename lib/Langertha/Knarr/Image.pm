@@ -5,6 +5,7 @@ use strict;
 use warnings;
 use Scalar::Util qw( blessed );
 use MIME::Base64 qw( decode_base64 );
+use Langertha::Content::Image;
 
 =head1 SYNOPSIS
 
@@ -26,11 +27,6 @@ L<Langertha::Content::Image> objects inside the message C<content> array;
 Langertha core then serializes them in the engine's own C<content_format>
 (C<openai>, C<anthropic>, C<gemini>, C<ollama>, C<responses>, C<lmstudio>).
 
-Translation needs a core whose L<Langertha::Content::Image> serializes all of
-those formats (C<to_ollama>, C<to_responses>, C<to_lmstudio>). On an older
-core (Langertha 0.503) the translators return the messages untouched and
-images keep passing through in the client's shape, as before.
-
 Only messages that carry an image change. In such a message a bare
 C<< { type => 'text', text => ... } >> part becomes a plain string, which core
 turns into the text part of whatever format the engine speaks; a text part
@@ -44,37 +40,14 @@ L<Langertha::Content::Image> and is not carried.
 
 my @ALL_FORMATS = qw( openai anthropic gemini ollama responses lmstudio );
 
-my $translates;
-
-sub translates {
-  return $translates if defined $translates;
-  $translates = eval {
-    require Langertha::Content::Image;
-    my $class = 'Langertha::Content::Image';
-    ( $class->can('to_ollama') && $class->can('to_responses') && $class->can('to_lmstudio') ) ? 1 : 0;
-  } || 0;
-  return $translates;
-}
-
-=func translates
-
-True when the installed core can serialize an image object into every
-engine content format, i.e. when this module translates at all.
-
-=cut
-
-sub content_formats {
-  my (@face_formats) = @_;
-  return translates() ? [@ALL_FORMATS] : [@face_formats];
-}
+sub content_formats { [@ALL_FORMATS] }
 
 =func content_formats
 
-    image_content_formats => Langertha::Knarr::Image::content_formats('openai', 'gemini'),
+    image_content_formats => Langertha::Knarr::Image::content_formats(),
 
-The engine content formats a protocol's images reach: every format when
-L</translates>, else the given formats that read the protocol's own shape
-untranslated.
+The engine content formats a protocol's images reach once they are
+translated: every format L<Langertha::Content::Image> writes.
 
 =cut
 
@@ -91,14 +64,14 @@ sub ollama_messages    { _map_messages( $_[0], \&_ollama_message ) }
     my $messages = Langertha::Knarr::Image::openai_messages( \@messages );
 
 Returns a new ArrayRef of messages with the face's image representation
-replaced by L<Langertha::Content::Image> objects, or the given ArrayRef
-itself when L</translates> is false.
+replaced by L<Langertha::Content::Image> objects. Anything that is not an
+ArrayRef is returned as given.
 
 =cut
 
 sub _map_messages {
   my ( $messages, $code ) = @_;
-  return $messages unless translates() && ref $messages eq 'ARRAY';
+  return $messages unless ref $messages eq 'ARRAY';
   return [ map { ref $_ eq 'HASH' ? $code->($_) : $_ } @$messages ];
 }
 
