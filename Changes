@@ -2,30 +2,27 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
-    - Fixed: knarr did not load where namespace::autoclean was not already
-      installed ("Can't locate namespace/autoclean.pm", seen in the binary
-      build). The module is used since token_auth and is now a declared
-      requirement (k83).
-
-    - Prerequisites: perl 5.024 is declared, JSON::MaybeXS needs 1.004000
-      (its true and false), Plack is a test requirement and stays
-      recommended at runtime; HTTP::Message::PSGI is no longer listed, it is
-      part of Plack (k85).
-
-    - Removed: the fallbacks for a Langertha older than 0.503 (the floor is
-      0.504). Langertha::Knarr::Manifest->available,
+    - BREAKING: the fallbacks for a Langertha older than 0.503 are gone;
+      the floor is 0.504. Removed public API:
+      Langertha::Knarr::Manifest->available,
       Langertha::Knarr::Reasoning->budget_available and
-      Langertha::Knarr::Image::translates are gone, content_formats takes no
-      arguments, and the manifest route no longer answers 404 for a core
-      without Langertha::Manifest::Builder (k84).
+      Langertha::Knarr::Image::translates. content_formats in
+      Langertha::Knarr::Image takes no arguments. The manifest route no
+      longer answers 404 for a core without Langertha::Manifest::Builder.
+
+    - Fix: knarr did not load where namespace::autoclean was not
+      installed ("Can't locate namespace/autoclean.pm", seen in the binary
+      build). It is now a declared requirement.
+
+    - Prerequisites: perl 5.024 and JSON::MaybeXS 1.004000 are declared.
+      Plack is a test requirement and stays recommended at runtime.
+      HTTP::Message::PSGI is no longer listed, it is part of Plack.
 
     - Internal: the Protocol role carries the JSON codec and the UUID
-      generator of all six protocols; the env quote stripping and the trace
-      timestamp exist once, as the functions
-      Langertha::Knarr::Config::strip_quotes and
-      Langertha::Knarr::Tracing::timestamp; JSON::MaybeXS exports nothing
-      into Knarr's packages; unused imports removed (k86, k87). Tests share
-      their helpers in t/lib/Test/Knarr (k88).
+      generator of all six protocols; Langertha::Knarr::Config::strip_quotes
+      and Langertha::Knarr::Tracing::timestamp are public functions;
+      JSON::MaybeXS exports nothing into Knarr's packages; unused imports
+      are removed; the tests share their helpers in t/lib/Test/Knarr.
 
 1.103     2026-10-24 21:13:31Z
     - Langertha floor raised from 0.503 to 0.504: routed streams ask for
