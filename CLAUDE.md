@@ -134,7 +134,7 @@ Client → [OpenAI|Anthropic|Ollama|A2A|ACP|AG-UI] → Knarr
 - **Langertha::Knarr::Authorizer::StaticKey** — the proxy key (`auth_token`), the former `_check_auth`
 - **Langertha::Knarr::Authorizer::Token** — per-model token against a TokenStore, hit cache dropped on invalidate
 - **Langertha::Knarr::TokenStore** — Moose role: lookup_f/lookup/available/poll, on_invalidate; `::Memory` (tests), `::Pg` (DBD::Pg optional, async under IO::Async, LISTEN/NOTIFY)
-- **Langertha::Knarr::Protocol** — Moose role for all wire protocols; carries the JSON codec (`_json`) and UUID generator (`_uuid`) the six protocols share
+- **Langertha::Knarr::Protocol** — Moose role for all wire protocols; carries the JSON codec (`_json`) all six protocols share and the UUID generator (`_uuid`) of A2A, ACP and AG-UI
 - **Langertha::Knarr::Protocol::OpenAI** — `/v1/chat/completions`, `/v1/models`
 - **Langertha::Knarr::Protocol::Anthropic** — `/v1/messages`
 - **Langertha::Knarr::Protocol::Ollama** — `/api/chat`, `/api/generate`, `/api/tags`, `/api/version`, `/api/show`

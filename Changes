@@ -2,8 +2,8 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
-    - BREAKING: the fallbacks for a Langertha older than 0.503 are gone;
-      the floor is 0.504. Removed public API:
+    - BREAKING: the availability checks for a Langertha older than 0.503
+      are gone; the floor is 0.504. Removed public API:
       Langertha::Knarr::Manifest->available,
       Langertha::Knarr::Reasoning->budget_available and
       Langertha::Knarr::Image::translates. content_formats in
@@ -12,17 +12,19 @@ Revision history for Langertha-Knarr
 
     - Fix: knarr did not load where namespace::autoclean was not
       installed ("Can't locate namespace/autoclean.pm", seen in the binary
-      build). It is now a declared requirement.
+      build). The module is now a declared requirement.
 
     - Prerequisites: perl 5.024 and JSON::MaybeXS 1.004000 are declared.
       Plack is a test requirement and stays recommended at runtime.
       HTTP::Message::PSGI is no longer listed, it is part of Plack.
 
-    - Internal: the Protocol role carries the JSON codec and the UUID
-      generator of all six protocols; Langertha::Knarr::Config::strip_quotes
-      and Langertha::Knarr::Tracing::timestamp are public functions;
-      JSON::MaybeXS exports nothing into Knarr's packages; unused imports
-      are removed; the tests share their helpers in t/lib/Test/Knarr.
+    - Internal: the Protocol role carries the JSON codec of all six
+      protocols and the UUID generator of the three that mint ids; the env
+      quote stripping and the trace timestamp exist once, as the documented
+      functions Langertha::Knarr::Config::strip_quotes and
+      Langertha::Knarr::Tracing::timestamp; JSON::MaybeXS is loaded without
+      its default exports; unused imports are removed; the tests share
+      their helpers in t/lib/Test/Knarr.
 
 1.103     2026-10-24 21:13:31Z
     - Langertha floor raised from 0.503 to 0.504: routed streams ask for

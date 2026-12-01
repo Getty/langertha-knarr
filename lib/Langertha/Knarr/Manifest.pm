@@ -36,7 +36,8 @@ only) and narrowed to what the endpoint's protocol actually forwards;
 C<image_input> only where the engine's C<content_format> reads the
 protocol's image parts (C<image_content_formats> in
 L<Langertha::Knarr::Protocol/manifest_endpoint>: every format
-L<Langertha::Knarr::Image> writes for the protocols that translate images);
+L<Langertha::Content::Image> writes, for the protocols whose image parts
+L<Langertha::Knarr::Image> translates);
 
 =item * an C<api_key> auth entry when Knarr requires its
 L<Langertha::Knarr/auth_token>.
