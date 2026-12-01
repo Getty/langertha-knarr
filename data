@@ -1,0 +1,18 @@
+---
+class: standard
+completed: 2026-12-01T04:57:05Z
+created: 2026-12-01T02:12:22Z
+id: 86
+priority: low
+started: 2026-12-01T04:57:05Z
+status: done
+tags:
+- cleanup
+title: 'Moose-side hygiene: unused JSON::MaybeXS default imports, shared _json and
+  _uuid, unused imports'
+updated: 2026-12-01T04:57:10Z
+---
+
+13 files say use JSON::MaybeXS; and import encode_json/decode_json/JSON without using them (grep finds zero uses): Knarr.pm:13, Admin.pm:7, PSGI.pm:6, PassthroughUsage.pm:5, Protocol/{A2A,OpenAI,AGUI,Ollama,ACP,Anthropic}, Handler/{ACPClient,A2AClient,Passthrough}: make it use JSON::MaybeXS (). _json is byte-identical in six Protocol classes (and Protocol.pm builds throwaway encoders at ~205/220): lift it into the Protocol role. _uuid (Data::UUID) is copied in Protocol/{AGUI,ACP,A2A}, Handler/A2AClient, Knarr.pm. Unused imports: Time::HiRes time in Protocol/{ACP,AGUI,Ollama,A2A}, Future::AsyncAwait in Knarr.pm, dclone in Handler/Raider.pm, Knarr::Request in PSGI.pm. Admin.pm uses JSON::MaybeXS->true, the rest ::true(): pick one.
+
+done in aabf635
