@@ -141,8 +141,8 @@ validated and applied in one step — invalid input changes nothing.
 `25`–`34` request fields, `30`/`31` all-protocols and control params, `40`–`47` streaming,
 `50` translator, `60`/`65` PSGI and manifest, `70`–`74` passthrough and tracing,
 `75`–`79` the CLI, `80`–`99` the long tail, `100`–`122` admin, auth and token store.
-`t/scenarios/*.yml` are the scenario fixtures the protocol tests replay; `t/lib/Test/` holds
-the test helpers.
+`t/scenarios/*.yml` are the scenario fixtures the protocol tests replay; `t/lib/Test/Knarr/`
+holds the test helpers (`Util`, `RecTracer`, `MockMain`, `Virtual`).
 
 **The `*_live.t` tests need no API keys**: they start a real server on a local port with
 `Handler::Code` fakes. Keep them key-free — nothing in `t/` may hit an external service.

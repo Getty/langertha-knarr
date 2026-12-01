@@ -149,9 +149,9 @@ sub format_chat_response {
 }
 
 # The arguments string is built here from the structured arguments, not taken
-# from core's to_openai: core up to 0.503 returned it as UTF-8 bytes, which
+# from core's to_openai: core before 0.503 returned it as UTF-8 bytes, which
 # _json then encoded a second time (a non-ASCII value arrived mangled);
-# later cores return characters. Encoding it ourselves gives one encoding on every core (k24).
+# 0.503 and later return characters. Encoding it ourselves gives one encoding on every core (k24).
 sub _wire_call {
   my ($self, $tc, @fallback) = @_;
   my $wire = $tc->to_openai(@fallback);

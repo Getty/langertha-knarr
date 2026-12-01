@@ -385,11 +385,10 @@ client asked with `stream_options: {"include_usage": true}`, as OpenAI does.
 Anthropic's `message_start` goes out before any usage is known and keeps
 zero counts; the `message_delta` totals include the input tokens.
 
-What arrives depends on the backend and on Langertha: usage on the final
-chunk (Ollama, Anthropic's `message_delta`, servers that put it on the
-finish chunk) reaches every Langertha; OpenAI's separate include_usage
-frame and Anthropic's input tokens from `message_start` need a Langertha
-newer than 0.503.
+What arrives depends on the backend: usage on the final chunk (Ollama,
+Anthropic's `message_delta`, servers that put it on the finish chunk),
+OpenAI's separate include_usage frame, and Anthropic's input tokens from
+`message_start`.
 Knarr does not itself ask an OpenAI upstream for
 `stream_options.include_usage`.
 
@@ -728,9 +727,7 @@ writes it in that engine's own wire format:
 | Images | `image_url` parts (data: URLs or links) | `image` blocks (base64 or url) | a message's `images`, `images` on `/api/generate` |
 
 Reasoning levels are `none minimal low medium high xhigh max`; an explicit
-effort field wins over one derived from `thinking` / `think`. Mapping
-`budget_tokens` needs a Langertha with `Langertha::Reasoning::BudgetPolicy`.
-Images become Langertha image objects that the routed engine receives in
+effort field wins over one derived from `thinking` / `think`. Images become Langertha image objects that the routed engine receives in
 its own format; Knarr does not fetch image links. On raw passthrough every
 field reaches the upstream exactly as sent.
 
@@ -1348,7 +1345,8 @@ chunk.
 
 #### PSGI
 
-`Langertha::Knarr::PSGI` runs the same Knarr under any Plack server, with
+`Langertha::Knarr::PSGI` runs the same Knarr under any Plack server (Plack
+is recommended, not required; install it for this adapter), with
 the same routes, authentication and (with `raw_passthrough` set) raw
 passthrough. Streams are buffered:
 the client gets the whole answer at once.

@@ -379,8 +379,8 @@ sub _usage_hash {
 }
 
 # The input of a Langertha::Usage split into Langfuse's buckets. A core
-# that knows the cache counts says how they relate to input_tokens; older
-# ones (0.503) keep only the provider's hash, read here for the two wires
+# that knows the cache counts says how they relate to input_tokens; ones
+# before 0.503 keep only the provider's hash, read here for the two wires
 # that carry cache counts: OpenAI counts cached_tokens (and
 # cache_write_tokens) inside prompt_tokens, Anthropic counts
 # cache_read_input_tokens and cache_creation_input_tokens beside

@@ -115,15 +115,15 @@ Client → [OpenAI|Anthropic|Ollama|A2A|ACP|AG-UI] → Knarr
 ### Module Structure
 
 - **Langertha::Knarr** — IO::Async server, dispatch, raw passthrough
-- **Langertha::Knarr::Config** — YAML config loader, validation, env scanning
+- **Langertha::Knarr::Config** — YAML config loader, validation, env scanning; public function `strip_quotes`
 - **Langertha::Knarr::Router** — Model → Engine routing with caching + auto-discovery
 - **Langertha::Knarr::Request** — Normalized request value object (protocol, messages, tools, tool_choice, response_format, …)
 - **Langertha::Knarr::Response** — Normalized response value object (content, model, usage, tool_calls, finish_reason); `coerce()` upgrades any legacy shape
 - **Langertha::Knarr::Stream** — Async chunk iterator; `from_list`, `from_callback` constructors
-- **Langertha::Knarr::Tracing** — Langfuse trace/generation per request (async flush via Net::Async::HTTP); transport `ingestion` (batch API) or `otel` (OTLP/HTTP JSON spans, built at `end_trace`)
+- **Langertha::Knarr::Tracing** — Langfuse trace/generation per request (async flush via Net::Async::HTTP); transport `ingestion` (batch API) or `otel` (OTLP/HTTP JSON spans, built at `end_trace`); public function `timestamp`
 - **Langertha::Knarr::RequestLog** — JSONL per-request logging
 - **Langertha::Knarr::Session** — Per-conversation state
-- **Langertha::Knarr::PSGI** — PSGI adapter (buffered streams, same auth + raw passthrough)
+- **Langertha::Knarr::PSGI** — PSGI adapter (buffered streams, same auth + raw passthrough); Plack is a test requirement and runtime `recommends`
 - **Langertha::Knarr::Reasoning** — Anthropic `thinking` / Ollama `think` → normalized `reasoning_effort` (budget_tokens via core BudgetPolicy)
 - **Langertha::Knarr::PassthroughUsage** — reads token usage + model off a copy of a raw passthrough answer (JSON body or SSE/NDJSON frames) for the Langfuse trace; forwarded bytes untouched
 - **Langertha::Knarr::Image** — face image parts (OpenAI image_url, Anthropic image blocks, Ollama images) → core `Langertha::Content::Image`
@@ -134,7 +134,7 @@ Client → [OpenAI|Anthropic|Ollama|A2A|ACP|AG-UI] → Knarr
 - **Langertha::Knarr::Authorizer::StaticKey** — the proxy key (`auth_token`), the former `_check_auth`
 - **Langertha::Knarr::Authorizer::Token** — per-model token against a TokenStore, hit cache dropped on invalidate
 - **Langertha::Knarr::TokenStore** — Moose role: lookup_f/lookup/available/poll, on_invalidate; `::Memory` (tests), `::Pg` (DBD::Pg optional, async under IO::Async, LISTEN/NOTIFY)
-- **Langertha::Knarr::Protocol** — Moose role for all wire protocols
+- **Langertha::Knarr::Protocol** — Moose role for all wire protocols; carries the JSON codec (`_json`) and UUID generator (`_uuid`) the six protocols share
 - **Langertha::Knarr::Protocol::OpenAI** — `/v1/chat/completions`, `/v1/models`
 - **Langertha::Knarr::Protocol::Anthropic** — `/v1/messages`
 - **Langertha::Knarr::Protocol::Ollama** — `/api/chat`, `/api/generate`, `/api/tags`, `/api/version`, `/api/show`
@@ -250,6 +250,8 @@ routes:                                   # by the token row's provider column
 prove -l t/         # All tests
 prove -lv t/10-config.t   # Config tests
 ```
+
+Shared test helpers live in `t/lib/Test/Knarr/` (`Util`, `RecTracer`, `MockMain`, `Virtual`).
 
 PostgreSQL live tests (token_auth, k82) run only with `KNARR_TEST_PG_DSN`,
 `KNARR_TEST_PG_USER`, `KNARR_TEST_PG_PASS`; each makes and drops its own schema.
