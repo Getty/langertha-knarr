@@ -1,0 +1,19 @@
+---
+class: standard
+completed: 2026-12-01T04:57:24Z
+created: 2026-12-01T02:12:33Z
+id: 88
+priority: low
+started: 2026-12-01T04:57:24Z
+status: done
+tags:
+- cleanup
+- tests
+title: 'Tests: shared drain/free_port/RecTracer/MockMain, JSON::PP in t/20, Test::More
+  files'
+updated: 2026-12-01T04:57:29Z
+---
+
+Byte-identical copies: drain in t/43, 44, 46 (t/42 is a variant); free_port in t/97, 120, 121; package RecTracer in t/44, 46, 47; package MockMain in t/75, 103, 119. Home exists: t/lib/Test/Knarr/. t/20-router.t:46,224 uses JSON::PP directly. t/00-load.t, t/10-config.t, t/20-router.t use Test::More, the other 92 files Test2::V0. Keep YAML::PP boolean => JSON::PP (a mode name). Separate note for a card: Docker image and binaries ship no DBD::Pg, so token_auth backend postgresql does not work there (may be intended).
+
+done in 189ada8
