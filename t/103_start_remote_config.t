@@ -4,6 +4,9 @@ use warnings;
 use Test2::V0;
 use Path::Tiny;
 use YAML::PP;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::MockMain;
 
 # k75: knarr start --remote-config (and KNARR_REMOTE_CONFIG) starts without a config
 # file and without models, with the admin routes on; an admin key forces one
@@ -23,13 +26,6 @@ use Langertha::Knarr::CLI::Cmd::Start;
 my $ADMIN = 'admin-key-start-0123456789';
 my $tmp = Path::Tiny->tempdir;
 
-{
-  package MockMain;
-  sub new { bless { config => $_[1], verbose => 0 }, $_[0] }
-  sub config  { $_[0]->{config} }
-  sub verbose { $_[0]->{verbose} }
-}
-
 my $ran;
 {
   no warnings 'redefine';
@@ -41,7 +37,7 @@ sub start {
   undef $ran;
   my $cmd = Langertha::Knarr::CLI::Cmd::Start->new( port => [ 0 ], %opt );
   my ( $out, $err, $died ) = capture {
-    my $ok = eval { $cmd->execute( [], [ MockMain->new($file) ] ); 1 };
+    my $ok = eval { $cmd->execute( [], [ Test::Knarr::MockMain->new($file) ] ); 1 };
     $ok ? '' : $@;
   };
   return ( $err, $died );

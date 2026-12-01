@@ -4,6 +4,9 @@ use warnings;
 use Test2::V0;
 use Path::Tiny;
 use YAML::PP;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::MockMain;
 
 # k82: building the token_auth stack loads the engine class of every route
 # -- in knarr start that is the prefork parent, before the fork, so the
@@ -85,12 +88,6 @@ subtest 'knarr check and knarr start stop on it' => sub {
   require Langertha::Knarr;
   no warnings qw( redefine once );
   local *Langertha::Knarr::run = sub { return };   # start must never serve here
-  {
-    package MockMain;
-    sub new { bless { config => $_[1], verbose => 0 }, $_[0] }
-    sub config  { $_[0]->{config} }
-    sub verbose { $_[0]->{verbose} }
-  }
   my $file = Path::Tiny->tempfile( SUFFIX => '.yaml' );
   $file->spew_utf8( YAML::PP->new->dump_string( {
     token_auth => token_auth(),
@@ -100,7 +97,7 @@ subtest 'knarr check and knarr start stop on it' => sub {
     delete $INC{'Langertha/Engine/Mistral.pm'};   # fail as on a first load, not as a reload
     my ( $out, $err, $died ) = Capture::Tiny::capture( sub {
       my $ok = eval {
-        "Langertha::Knarr::CLI::Cmd::$cmd"->new->execute( [], [ MockMain->new("$file") ] );
+        "Langertha::Knarr::CLI::Cmd::$cmd"->new->execute( [], [ Test::Knarr::MockMain->new("$file") ] );
         1;
       };
       $ok ? '' : $@;

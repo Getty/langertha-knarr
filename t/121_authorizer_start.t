@@ -8,6 +8,9 @@ use File::Temp qw( tempdir );
 use Path::Tiny;
 use HTTP::Request;
 use JSON::MaybeXS;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::Util qw( free_port );
 
 # k82: the process that serves starts the authorizer once its loop is set up,
 # so a token store connects before the first request instead of on it:
@@ -54,15 +57,6 @@ use Langertha::Knarr::TokenStore::Memory;
 my $json  = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
 my $TOKEN = 'tok-start-0123456789';
 my $dir   = tempdir( CLEANUP => 1 );
-
-sub free_port {
-  require IO::Socket::INET;
-  my $s = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0 )
-    or die "free_port: $!";
-  my $p = $s->sockport;
-  $s->close;
-  return $p;
-}
 
 sub lines_of {
   my ($file) = @_;

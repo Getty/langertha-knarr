@@ -7,6 +7,9 @@ use IO::Async::Loop;
 use Net::Async::HTTP;
 use HTTP::Request;
 use JSON::MaybeXS;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::Util qw( drain );
 
 # k18: a routed stream must end with the backend's real finish reason. Before,
 # Knarr::Stream carried text only, so every stream closed with a hardcoded
@@ -80,13 +83,6 @@ my $sreq = Langertha::Knarr::Request->new(
   protocol => 'openai', model => 'fin-1', stream => 1,
   messages => [ { role => 'user', content => 'hi' } ],
 );
-
-sub drain {
-  my ($stream) = @_;
-  my $text = '';
-  while ( defined( my $c = $stream->next_chunk_f->get ) ) { $text .= $c }
-  return $text;
-}
 
 subtest 'Stream carries a terminal finish_reason' => sub {
   my $s = Langertha::Knarr::Stream->from_callback( sub {

@@ -4,6 +4,9 @@ use warnings;
 use Test2::V0;
 use Path::Tiny;
 use YAML::PP;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::MockMain;
 
 # k82: knarr start / check / models with a token_auth config file. Knarr::run
 # is replaced, so nothing listens and nothing connects. start builds the
@@ -51,13 +54,6 @@ sub file_with {
   return $file->stringify;
 }
 
-{
-  package MockMain;
-  sub new { bless { config => $_[1], verbose => 0 }, $_[0] }
-  sub config  { $_[0]->{config} }
-  sub verbose { $_[0]->{verbose} }
-}
-
 my $ran;
 {
   no warnings 'redefine';
@@ -69,7 +65,7 @@ sub run_cmd {
   undef $ran;
   my $cmd = $class->new(%opt);
   my ( $out, $err, $died ) = capture {
-    my $ok = eval { $cmd->execute( [], [ MockMain->new($file) ] ); 1 };
+    my $ok = eval { $cmd->execute( [], [ Test::Knarr::MockMain->new($file) ] ); 1 };
     $ok ? '' : $@;
   };
   return ( $out, $err, $died );

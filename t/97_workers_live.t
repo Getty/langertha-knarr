@@ -9,6 +9,9 @@ use HTTP::Request;
 use JSON::MaybeXS;
 use File::Temp qw( tempdir );
 use Path::Tiny;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::Util qw( free_port );
 
 # k51: knarr start -w N is real prefork. The supervisor binds the listen
 # sockets, forks N workers that accept on them, replaces a worker that dies,
@@ -22,15 +25,6 @@ use Langertha::Knarr;
 use Langertha::Knarr::Handler::Code;
 
 my $json = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
-
-sub free_port {
-  require IO::Socket::INET;
-  my $s = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0 )
-    or die "free_port: $!";
-  my $p = $s->sockport;
-  $s->close;
-  return $p;
-}
 
 # One request on a fresh connection (HTTP::Tiny without keep-alive), so
 # each one is accepted anew by whichever worker wins it.

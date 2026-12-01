@@ -24,7 +24,8 @@ Revision history for Langertha-Knarr
       timestamp exist once, as the functions
       Langertha::Knarr::Config::strip_quotes and
       Langertha::Knarr::Tracing::timestamp; JSON::MaybeXS exports nothing
-      into Knarr's packages; unused imports removed (k86, k87).
+      into Knarr's packages; unused imports removed (k86, k87). Tests share
+      their helpers in t/lib/Test/Knarr (k88).
 
 1.103     2026-10-24 21:13:31Z
     - Langertha floor raised from 0.503 to 0.504: routed streams ask for

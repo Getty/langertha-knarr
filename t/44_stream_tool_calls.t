@@ -10,6 +10,10 @@ use Net::Async::HTTP::Server;
 use HTTP::Request;
 use HTTP::Response;
 use JSON::MaybeXS;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::Util qw( drain );
+use Test::Knarr::RecTracer;
 
 # k19: a routed stream must deliver the backend's tool calls. Since k18 a
 # tool-call stream closes with the honest reason (Anthropic stop_reason
@@ -81,15 +85,6 @@ sub time_call    { Langertha::ToolCall->new( name => 'time', arguments => { tz =
 }
 
 {
-  package RecTracer;
-  use Moose;
-  has ended => ( is => 'rw' );
-  sub start_trace { {} }
-  sub end_trace   { my ( $self, $t, %o ) = @_; $self->ended( \%o ) }
-  __PACKAGE__->meta->make_immutable;
-}
-
-{
   package RecLog;
   use Moose;
   has ended => ( is => 'rw' );
@@ -103,13 +98,6 @@ my $sreq = Langertha::Knarr::Request->new(
   protocol => 'openai', model => 'tool-1', stream => 1,
   messages => [ { role => 'user', content => 'hi' } ],
 );
-
-sub drain {
-  my ($stream) = @_;
-  my $text = '';
-  while ( defined( my $c = $stream->next_chunk_f->get ) ) { $text .= $c }
-  return $text;
-}
 
 sub call_names { [ map { $_->name } @{ $_[0] } ] }
 
@@ -153,7 +141,7 @@ subtest 'engine handlers collect the chunk tool calls' => sub {
 };
 
 subtest 'decorators pass the calls through and record them' => sub {
-  my $tracer = RecTracer->new;
+  my $tracer = Test::Knarr::RecTracer->new;
   my $h = Langertha::Knarr::Handler::Tracing->new(
     wrapped => Langertha::Knarr::Handler::Engine->new( engine => ToolEngine->new ),
     tracing => $tracer,
@@ -173,7 +161,7 @@ subtest 'decorators pass the calls through and record them' => sub {
   is call_names( $stream->tool_calls ), [qw( weather time )], 'RequestLog stream reports the inner calls';
   is call_names( $log->ended->{tool_calls} ), [qw( weather time )], 'request log records the calls';
 
-  my $plain_tracer = RecTracer->new;
+  my $plain_tracer = Test::Knarr::RecTracer->new;
   $stream = Langertha::Knarr::Handler::Tracing->new(
     wrapped => Langertha::Knarr::Handler::Engine->new( engine => ToolEngine->new( plain => 1 ) ),
     tracing => $plain_tracer,

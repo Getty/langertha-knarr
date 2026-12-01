@@ -5,6 +5,8 @@ use Test2::V0;
 use POSIX ();
 use Time::HiRes qw( sleep time );
 use FindBin qw( $Bin );
+use lib "$Bin/lib";
+use Test::Knarr::Util qw( free_port );
 use File::Temp qw( tempdir );
 use Path::Tiny;
 use Digest::SHA qw( sha256_hex );
@@ -39,15 +41,6 @@ my $dir  = tempdir( CLEANUP => 1 );
 
 sub admin_dbh {
   DBI->connect( $dsn, $user, $pass, { RaiseError => 1, PrintError => 0, PrintWarn => 0, AutoCommit => 1 } );
-}
-
-sub free_port {
-  require IO::Socket::INET;
-  my $s = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1', LocalPort => 0 )
-    or die "free_port: $!";
-  my $p = $s->sockport;
-  $s->close;
-  return $p;
 }
 
 my $schema  = 'knarr_k82_e2e_'.$$.'_'.int(time);

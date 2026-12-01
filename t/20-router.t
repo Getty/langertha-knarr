@@ -43,7 +43,7 @@ BEGIN {
   sub list_models { my ($host) = $_[0]{url} =~ m{//([^/]+)}; [ "$host/only-here" ] }
   $INC{'LangerthaX/Engine/TestKnarrGatewayByUrl.pm'} = __FILE__;
 }
-use JSON::PP ();
+use JSON::MaybeXS ();
 
 use Langertha::Knarr::Config;
 use Langertha::Knarr::Router;
@@ -221,7 +221,7 @@ YAML
   my %upstream;
   for my $pair ([a => $engine_a], [b => $engine_b]) {
     my $http = $pair->[1]->chat({ role => 'user', content => 'hi' });
-    $upstream{$pair->[0]} = JSON::PP::decode_json($http->content)->{model};
+    $upstream{$pair->[0]} = JSON::MaybeXS::decode_json($http->content)->{model};
   }
   is $upstream{a}, 'llama3.2', 'upstream request for model-a names llama3.2';
   is $upstream{b}, 'qwen2.5',  'upstream request for model-b names qwen2.5';

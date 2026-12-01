@@ -6,6 +6,9 @@ use File::Temp qw( tempdir );
 use Path::Tiny;
 use YAML::PP;
 use Capture::Tiny qw( capture );
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::MockMain;
 
 BEGIN {
   eval { require Capture::Tiny; require YAML::PP; 1 }
@@ -31,13 +34,7 @@ my $config_data = {
 path($cfg_file)->spew_utf8( YAML::PP->new->dump_string($config_data) );
 
 # Mock "main" chain entry that the cmd classes look at: ->config returns the file path.
-{
-  package MockMain;
-  sub new { bless { config => $_[1], verbose => 0 }, $_[0] }
-  sub config  { $_[0]->{config} }
-  sub verbose { $_[0]->{verbose} }
-}
-my $main = MockMain->new($cfg_file);
+my $main = Test::Knarr::MockMain->new($cfg_file);
 
 # --- knarr check ---
 {

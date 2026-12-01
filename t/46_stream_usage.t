@@ -9,6 +9,10 @@ use Net::Async::HTTP::Server;
 use HTTP::Request;
 use HTTP::Response;
 use JSON::MaybeXS;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::Util qw( drain );
+use Test::Knarr::RecTracer;
 
 # A routed stream lost the backend's token usage: Langertha's stream chunks
 # carry it (cumulative, the last report being the stream's totals -- after the
@@ -75,15 +79,6 @@ my $json = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
 }
 
 {
-  package RecTracer;
-  use Moose;
-  has ended => ( is => 'rw' );
-  sub start_trace { {} }
-  sub end_trace   { my ( $self, $t, %o ) = @_; $self->ended( \%o ) }
-  __PACKAGE__->meta->make_immutable;
-}
-
-{
   package RecLog;
   use Moose;
   has ended => ( is => 'rw' );
@@ -97,13 +92,6 @@ my $sreq = Langertha::Knarr::Request->new(
   protocol => 'openai', model => 'fake', stream => 1,
   messages => [ { role => 'user', content => 'hi' } ],
 );
-
-sub drain {
-  my ($stream) = @_;
-  my $text = '';
-  while ( defined( my $c = $stream->next_chunk_f->get ) ) { $text .= $c }
-  return $text;
-}
 
 sub counts {
   my ($u) = @_;
@@ -165,7 +153,7 @@ subtest 'non-streaming fallback takes the usage from the Response' => sub {
 };
 
 subtest 'decorators record the stream usage' => sub {
-  my $tracer = RecTracer->new;
+  my $tracer = Test::Knarr::RecTracer->new;
   my $stream = Langertha::Knarr::Handler::Tracing->new(
     wrapped => Langertha::Knarr::Handler::Router->new( router => UsageRouter->new( engine => UsageEngine->new ) ),
     tracing => $tracer,
@@ -182,7 +170,7 @@ subtest 'decorators record the stream usage' => sub {
   drain($stream);
   is counts( $log->ended->{usage} ), [ 17, 9, 26 ], 'request log gets the usage';
 
-  my $plain = RecTracer->new;
+  my $plain = Test::Knarr::RecTracer->new;
   $stream = Langertha::Knarr::Handler::Tracing->new(
     wrapped => Langertha::Knarr::Handler::Engine->new( engine => UsageEngine->new( no_usage => 1 ) ),
     tracing => $plain,
@@ -256,7 +244,7 @@ subtest 'Ollama: counters on the done line' => sub {
 # --- End to end: a real Knarr server in front of the usage engine ---
 
 my $loop = IO::Async::Loop->new;
-my $tracer = RecTracer->new;
+my $tracer = Test::Knarr::RecTracer->new;
 my $knarr = Langertha::Knarr->new(
   handler => Langertha::Knarr::Handler::Tracing->new(
     wrapped => Langertha::Knarr::Handler::Router->new( router => UsageRouter->new( engine => UsageEngine->new ) ),
@@ -422,7 +410,7 @@ subtest 'core that asks for the usage: a routed stream carries it' => sub {
     my $engine = Langertha::Engine::OpenAI->new(
       url => "http://127.0.0.1:$uport/v1", api_key => 'test', model => $model,
     );
-    my $tracer = RecTracer->new;
+    my $tracer = Test::Knarr::RecTracer->new;
     my $log    = RecLog->new;
     my $req = Langertha::Knarr::Request->new(
       protocol => 'openai', model => $model, stream => 1,

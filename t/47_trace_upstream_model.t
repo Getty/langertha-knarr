@@ -7,6 +7,9 @@ use IO::Async::Loop;
 use Net::Async::HTTP;
 use HTTP::Request;
 use JSON::MaybeXS;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::Knarr::RecTracer;
 
 # A routed answer is labeled with the configured model for the client, and the
 # Langfuse generation got that label too -- not the model the upstream
@@ -69,15 +72,6 @@ my $json = JSON::MaybeXS->new( utf8 => 1, canonical => 1 );
   __PACKAGE__->meta->make_immutable;
 }
 
-{
-  package RecTracer;
-  use Moose;
-  has ended => ( is => 'rw' );
-  sub start_trace { {} }
-  sub end_trace   { my ( $self, $t, %o ) = @_; $self->ended( \%o ) }
-  __PACKAGE__->meta->make_immutable;
-}
-
 my $session = Langertha::Knarr::Session->new( id => 's' );
 sub req {
   my ($stream) = @_;
@@ -89,7 +83,7 @@ sub req {
 
 sub traced {
   my ( $wrapped, $stream ) = @_;
-  my $tracer = RecTracer->new;
+  my $tracer = Test::Knarr::RecTracer->new;
   my $h = Langertha::Knarr::Handler::Tracing->new( wrapped => $wrapped, tracing => $tracer );
   my $out;
   if ($stream) {
