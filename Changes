@@ -2,6 +2,16 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
+    - Fixed: knarr did not load where namespace::autoclean was not already
+      installed ("Can't locate namespace/autoclean.pm", seen in the binary
+      build). The module is used since token_auth and is now a declared
+      requirement (k83).
+
+    - Prerequisites: perl 5.024 is declared, JSON::MaybeXS needs 1.004000
+      (its true and false), Plack is a test requirement and stays
+      recommended at runtime; HTTP::Message::PSGI is no longer listed, it is
+      part of Plack (k85).
+
 1.103     2026-10-24 21:13:31Z
     - Langertha floor raised from 0.503 to 0.504: routed streams ask for
       usage only on engines that claim stream_usage (k77), and the scenario
