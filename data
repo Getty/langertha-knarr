@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-01T05:44:51Z
+id: 89
+priority: low
+status: backlog
+tags:
+- cleanup
+title: 'Compat leftovers after k84: Config.pm without namespace::clean, Tracing::_input_buckets
+  raw-data branch, private call in RequestLog'
+updated: 2026-12-01T05:44:51Z
+---
+
+From the Fable reviews: (1) Config.pm (Moo) imports is_bool from JSON::MaybeXS and has no namespace::clean, so Langertha::Knarr::Config->can(is_bool) is true; (2) Tracing::_input_buckets (Tracing.pm ~389-394) keeps the branch for a Usage without uncached_input_tokens, dead under the 0.504 pin unless duck-typed; same for Request::chat_f_args with the can(supports) fallback; (3) RequestLog.pm:176 calls the private Tracing::_usage_hash across packages (not new); (4) old-version comments and skip reasons in t/28, t/33, t/44 (lines ~390-392), t/46, t/87, t/200. Docker image and binaries ship no DBD::Pg, so token_auth backend postgresql does not work there (may be intended).
