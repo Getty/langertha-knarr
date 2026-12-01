@@ -1,0 +1,21 @@
+---
+class: standard
+completed: 2026-12-01T04:57:14Z
+created: 2026-12-01T02:12:28Z
+id: 87
+priority: low
+started: 2026-12-01T04:57:14Z
+status: done
+tags:
+- cleanup
+- cli
+title: 'CLI side cleanup: _strip_quotes x3, _timestamp x2, unused imports, redundant
+  requires'
+updated: 2026-12-01T04:57:34Z
+---
+
+_strip_quotes is identical in Config.pm:1429, Tracing.pm:253, CLI/Cmd/Start.pm:404 (Tracing does not load Config: pick a home that keeps the dependency direction). _timestamp twice (RequestLog.pm:161, Tracing.pm:301). Unused: croak in Tracing.pm:6, $log in CLI/Cmd/Start.pm:8. Redundant requires: CLI/Cmd/Models.pm:77 JSON::MaybeXS (already loaded via Config.pm), RequestLog.pm:350 File::Path. Leave the lazy requires of own modules in CLI/Cmd/* unless startup time is measured (hoisting loads the whole server stack for every knarr call). Optional and NOT neutral: Tracing.pm:261 and RequestLog.pm:126 encoders lack canonical (changes key order in JSONL and Langfuse payloads).
+
+done in aabf635
+
+Leftover: RequestLog.pm:176 calls the private Tracing::_usage_hash across packages (not new); more 0.503 mentions in Request.pm:211, Tracing.pm:383/440, Protocol/OpenAI.pm:152, README.md:392 and test guards in t/28, t/33, t/44, t/46, t/87, t/200; Docker image and binaries ship no DBD::Pg (token_auth backend postgresql does not work there, may be intended).
