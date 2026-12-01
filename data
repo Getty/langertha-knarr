@@ -1,0 +1,18 @@
+---
+class: standard
+completed: 2026-12-01T04:56:45Z
+created: 2026-12-01T02:12:16Z
+id: 85
+priority: medium
+started: 2026-12-01T04:56:45Z
+status: done
+tags:
+- cpanfile
+- bug
+title: 'cpanfile: JSON::MaybeXS 1.004000 floor, Plack under test, perl minimum'
+updated: 2026-12-01T04:56:50Z
+---
+
+JSON::MaybeXS::true()/false() are called in Protocol/A2A.pm, Protocol/Ollama.pm, Handler/Passthrough.pm, but cpanfile:9 has no version: they exist only from 1.004000. Plack and HTTP::Message::PSGI are recommends, yet 30 test files need Plack::Test and skip_all without it and CI installs only requires: make it on test requires Plack and drop HTTP::Message::PSGI (it ships with Plack); not verified from a CI log that the tests skip today. No requires perl line (core says 5.024). Core modules are declared unevenly (Digest::SHA, MIME::Base64, Storable, Time::HiRes declared; Carp, Encode, File::Path, File::Spec, POSIX, Scalar::Util, Socket used but not): policy decision for the maintainer. HTTP::Request/Response come with HTTP::Message. After the namespace::autoclean card since both edit cpanfile.
+
+done in 1cd8278
