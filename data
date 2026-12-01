@@ -1,0 +1,17 @@
+---
+class: standard
+completed: 2026-12-01T04:56:54Z
+created: 2026-12-01T02:12:10Z
+id: 84
+priority: low
+started: 2026-12-01T04:56:54Z
+status: done
+tags:
+- cleanup
+title: Remove compat checks for Langertha before 0.503
+updated: 2026-12-01T04:57:00Z
+---
+
+Pin is 0.504, and 0.503 already has every module and method these probes look for, so they never fail: Knarr.pm ~1972-1977 (_image_input_known), Router.pm ~569-574 (_shares_catalogue), Manifest.pm ~74-78 (available), Reasoning.pm ~131-134 (budget_available) plus the stale comment and POD (~58), Image.pm ~50-59 (translates). Drops three package-level caches. Tests to adapt: t/66_manifest_absent.t (whole), t/29_reasoning_inbound.t:22-29, t/65:213, t/84:135. Two sentences in CLAUDE.md. Do after the namespace::autoclean decision (both touch Knarr.pm). Evidence: git cat-file -e 0.503:lib/Langertha/Role/ImageInput.pm etc. in the core repo.
+
+done in aabf635
