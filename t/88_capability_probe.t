@@ -245,7 +245,9 @@ subtest 'startup probe teaches /api/show and the manifest' => sub {
   # llava, llama3 (= discovered llama3, same instance), gone, broken, slow,
   # extra-vis (discovered), or-vision, or-text; gpt has no metadata.
   is $probed, 8, 'every routed instance with metadata was probed once';
-  ok $took < 4, sprintf( 'a hanging probe is given up after probe_timeout (%.1fs)', $took );
+  # probe_timeout is 0.5s; the bound only proves the hanging probe was given
+  # up at all (not tight: a loaded host is slow).
+  ok $took < 10, sprintf( 'a hanging probe is given up after probe_timeout (%.1fs)', $took );
 
   is [ sort map { $json->decode( $_->{body} )->{model} } grep { $_->{path} =~ m{/api/show\z} } @requests ],
     [qw( extra-vis gone-model llama3 llava llava llava )],

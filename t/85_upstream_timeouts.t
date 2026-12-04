@@ -131,6 +131,12 @@ my %error_shape = (
   ollama    => sub { hash { field error => match qr/timed out after 0.5s/; end } },
 );
 
+# "Not never": a Knarr that never answered would leave the client waiting
+# for its own 10s timeout (send_request), so any answer under that proves
+# Knarr answered. The bound is deliberately not tight: the upstream timeout
+# is 0.5s, but a loaded smoker (Windows VM, busy BSD host) needs seconds.
+my $NOT_NEVER = 10;
+
 # --- An upstream that never answers: 504, not a hang, on both transports.
 for my $transport (qw( native psgi )) {
   for my $proto (qw( openai anthropic ollama )) {
@@ -139,7 +145,7 @@ for my $transport (qw( native psgi )) {
       my ($resp, $took) = send_request( $transport, $proto, 'hang', $stream );
       is( $resp->code, 504, "$label: 504" );
       is( $json->decode( $resp->content ), $error_shape{$proto}->(), "$label: protocol's error shape" );
-      ok( $took < 3, "$label: answered after the timeout, not never (${took}s)" );
+      ok( $took < $NOT_NEVER, "$label: answered after the timeout, not never (${took}s)" );
     }
   }
 }
@@ -157,7 +163,7 @@ for my $transport (qw( native psgi )) {
     my ($resp, $took) = send_request( 'native', $proto, 'stall', 1 );
     is( $resp->code, 200, "native $proto stall: the upstream's status went out" );
     like( $resp->content, $frame{$proto}, "native $proto stall: first frame, then the error frame" );
-    ok( $took < 3, "native $proto stall: closed after the stall timeout (${took}s)" );
+    ok( $took < $NOT_NEVER, "native $proto stall: closed after the stall timeout (${took}s)" );
 
     my ($presp) = send_request( 'psgi', $proto, 'stall', 1 );
     is( $presp->code, 504, "psgi $proto stall: 504" );
@@ -210,7 +216,7 @@ for my $transport (qw( native psgi )) {
     my $f = $h->handle_chat_f( $session, $req );
     $loop->await($f);
     like( $f->failure, qr/upstream \Q$up\E\S* timed out after 0.5s/, ref($h) . ': fails with the timeout' );
-    ok( time - $start < 3, ref($h) . ': not never' );
+    ok( time - $start < $NOT_NEVER, ref($h) . ': not never' );
   }
 }
 

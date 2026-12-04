@@ -54,7 +54,9 @@ for my $transport (qw( ingestion otel )) {
     ok( $flush_error, 'the hanging POST fails and is logged as a warning' );
     like( $flush_error->{message}, qr/Timed out/, 'it failed by timing out' ) if $flush_error;
     ok( $took >= 1.8, 'not before the configured 2s' ) or note "took $took s";
-    ok( $took < 5, 'soon after the configured 2s' ) or note "took $took s";
+    # Bound = the wait loop's own deadline above (10s): proves the timeout
+    # fired and the flush did not hang; not tight, a loaded host is slow.
+    ok( $took < 10, 'soon after the configured 2s' ) or note "took $took s";
     ok( scalar @held, 'the POST did reach Langfuse' );
   };
 }

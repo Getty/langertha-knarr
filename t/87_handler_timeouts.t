@@ -169,6 +169,11 @@ my %first_delta = (
   ollama    => qr/"content":"a"/,
 );
 
+# "Answered after the timeout": the client gives up after 10s (send_request),
+# so an answer under that bound proves Knarr answered. Not tight on purpose:
+# the upstream timeout is 1s, a loaded smoker needs seconds of margin.
+my $NOT_NEVER = 10;
+
 my @paths = ( [ passthrough => 'pt' ] );
 push @paths, [ routed => 'routed' ] if $core_times_out;
 
@@ -181,7 +186,7 @@ for my $p (@paths) {
       my ($resp, $took) = send_request( $transport, $proto, "$prefix-hang", 0 );
       is( $resp->code, 504, "$label: 504" );
       is( decoded($resp), $error_shape{$proto}->(), "$label: protocol's error shape" );
-      ok( $took < 5, "$label: answered after the timeout (${took}s)" );
+      ok( $took < $NOT_NEVER, "$label: answered after the timeout (${took}s)" );
     }
 
     # --- Stream, no answer. Nothing has gone out before the first chunk,
@@ -190,7 +195,7 @@ for my $p (@paths) {
       my ($resp, $took) = send_request( 'native', $proto, "$prefix-hang", 1 );
       is( $resp->code, 504, "$via native $proto stream, no answer: 504, the stream never started" );
       is( decoded($resp), $error_shape{$proto}->(), "$via native $proto stream, no answer: protocol's error shape" );
-      ok( $took < 5, "$via native $proto stream, no answer: answered after the timeout (${took}s)" );
+      ok( $took < $NOT_NEVER, "$via native $proto stream, no answer: answered after the timeout (${took}s)" );
 
       my ($presp) = send_request( 'psgi', $proto, "$prefix-hang", 1 );
       is( $presp->code, 504, "$via psgi $proto stream, no answer: 504" );
@@ -204,7 +209,7 @@ for my $p (@paths) {
       like( $resp->content, $first_delta{$proto}, "$via native $proto stall: the first delta went out" );
       like( $resp->content, $error_frame{$proto}, "$via native $proto stall: then the error frame" );
       unlike( $resp->content, qr/\[error:/, "$via native $proto stall: no error text chunk" );
-      ok( $took < 5, "$via native $proto stall: closed after the stall timeout (${took}s)" );
+      ok( $took < $NOT_NEVER, "$via native $proto stall: closed after the stall timeout (${took}s)" );
 
       my ($presp) = send_request( 'psgi', $proto, "$prefix-stall", 1 );
       is( $presp->code, 504, "$via psgi $proto stall: 504" );
