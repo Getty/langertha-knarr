@@ -4,6 +4,8 @@ use warnings;
 use Log::Any::Test;
 use Log::Any qw( $log );
 use Test2::V0;
+use File::Temp qw( tempdir );
+use File::Spec;
 
 # Regression: when several configured endpoints list the same model id,
 # discovery gave it to whichever endpoint Perl's hash order visited first --
@@ -79,12 +81,22 @@ print Langertha::Knarr::Router->new( config => Langertha::Knarr::Config->new(
   data => { auto_discover => 1, models => \%m, %pt } ) )->discovered_url('shared-model');
 PERL
 
+# A script file, not -e program text: on MSWin32 the command line is one
+# string and a multi-line program is cut short there (k91).
+my $script_dir  = tempdir( CLEANUP => 1 );
+my $script_file = File::Spec->catfile( $script_dir, 'collide.pl' );
+{
+  open my $sfh, '>', $script_file or die "cannot write $script_file: $!";
+  print {$sfh} $script;
+  close $sfh or die "cannot write $script_file: $!";
+}
+
 for my $pt ( [ 'https://api.openai.com' ], [] ) {
   my %owners;
   for my $seed ( 1 .. 12 ) {
     local $ENV{PERL_HASH_SEED} = $seed;
     local $ENV{PERL_PERTURB_KEYS} = 1;
-    open my $fh, '-|', $^X, ( map { "-I$_" } @INC ), '-e', $script, @$pt
+    open my $fh, '-|', $^X, ( map { "-I$_" } grep { !ref } @INC ), $script_file, @$pt
       or die "cannot run $^X: $!";
     my $out = do { local $/; <$fh> };
     close $fh;

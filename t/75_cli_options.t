@@ -4,6 +4,8 @@ use warnings;
 use Test2::V0;
 use Capture::Tiny qw( capture );
 use JSON::MaybeXS qw( decode_json );
+use File::Temp qw( tempdir );
+use File::Spec;
 
 # Drives the real knarr CLI (MooX::Cmd + MooX::Options argv parsing) in a
 # child perl. Each subcommand's execute is replaced by a probe that prints
@@ -39,11 +41,34 @@ for my $cmd (qw( Start Check Models Init )) {
 Langertha::Knarr::CLI->new_with_cmd;
 PERL
 
+# The child runs a script file, never program text from the command line:
+# on MSWin32 even system LIST joins its arguments into one command line, and
+# a multi-line program with embedded double quotes is cut short there (k91).
+my $script_dir = tempdir( CLEANUP => 1 );
+sub script_file {
+  my ( $name, $source ) = @_;
+  my $file = File::Spec->catfile( $script_dir, $name );
+  open my $fh, '>', $file or die "cannot write $file: $!";
+  print {$fh} $source;
+  close $fh or die "cannot write $file: $!";
+  return $file;
+}
+my $harness_file = script_file( 'harness.pl', $harness );
+my $help_file    = script_file( 'help.pl',
+  "use Langertha::Knarr::CLI; Langertha::Knarr::CLI->new_with_cmd;\n" );
+
+my @child_cmd;   # the last command line a child was started with
+sub child_cmd {
+  my ( $file, @argv ) = @_;
+  @child_cmd = ( $^X, ( map { '-I'.$_ } grep { !ref } @INC ), $file, @argv );
+  return @child_cmd;
+}
+
 sub knarr {
   my @argv = @_;
   local $ENV{KNARR_DEBUG} = 0;
   my ( $out, $err, $exit ) = capture {
-    system $^X, ( map { '-I'.$_ } grep { !ref } @INC ), '-e', $harness, '--', @argv;
+    system child_cmd( $harness_file, @argv );
   };
   my $got = $exit == 0 ? eval { decode_json($out) } : undef;
   return ( $got, $err, $exit );
@@ -133,8 +158,7 @@ run_ok( [ '-c', 'k.yaml', 'container' ],
 # --- start --help describes what the options do (k46) ---
 {
   my ( $out, $err, $exit ) = capture {
-    system $^X, ( map { '-I'.$_ } grep { !ref } @INC ), '-e',
-      'use Langertha::Knarr::CLI; Langertha::Knarr::CLI->new_with_cmd', '--', 'start', '--help';
+    system child_cmd( $help_file, 'start', '--help' );
   };
   ( my $help = $out . $err ) =~ s/\s+/ /g;   # usage wraps long lines
   like( $help, qr/-p --port.*replaces the config listen:/, 'start --help: -p replaces listen:' );
@@ -143,6 +167,15 @@ run_ok( [ '-c', 'k.yaml', 'container' ],
     'start --help: -w forks worker processes (k51)' );
   unlike( $help, qr/without effect/, 'start --help: no "without effect" left' );
   unlike( $help, qr/default: 8080 11434/, 'start --help: no wrong -p default' );
+}
+
+# --- the child is started from a file, not from -e program text (k91) ---
+{
+  my ( $got ) = knarr( 'check' );
+  is( $got->{cmd}, 'check', 'the file-started harness runs' );
+  ok( !( grep { $_ eq '-e' || $_ eq '-E' } @child_cmd ), 'no -e on the child command line' );
+  is( $child_cmd[-2], $harness_file, 'the child runs the harness file' );
+  ok( !( grep { /[\n"]/ } @child_cmd ), 'no newline or double quote in any child argument' );
 }
 
 # --- unknown options still fail loudly ---
