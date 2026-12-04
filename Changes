@@ -2,6 +2,10 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
+    - The CLI and discovery tests run their child perls from script
+      files, so they pass on Windows, where a multi-line -e program was
+      cut short on the command line.
+
     - BREAKING: the availability checks for a Langertha older than 0.503
       are gone; the floor is 0.504. Removed public API:
       Langertha::Knarr::Manifest->available,
