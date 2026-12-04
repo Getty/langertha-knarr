@@ -38,11 +38,14 @@ ok( $expected > 3, 'more than the IO::Async default of 3' );
 SKIP: {
   my $ss = -x '/usr/bin/ss' ? '/usr/bin/ss' : -x '/bin/ss' ? '/bin/ss' : undef;
   skip 'no ss to read the kernel backlog', 2 unless $ss;
+  # Executable is not enough: on Android /bin/ss is, but exec fails (k90).
+  my @listening = do { no warnings 'exec'; `$ss -ltn` };
+  skip "$ss does not run here", 2 unless @listening;
   my $cap = -r '/proc/sys/net/core/somaxconn'
     ? do { open my $fh, '<', '/proc/sys/net/core/somaxconn'; 0 + <$fh> } : $expected;
   my $kernel = $expected < $cap ? $expected : $cap;
   for my $port (@ports) {
-    my ($line) = grep { /127\.0\.0\.1:$port\b/ } `$ss -ltn`;
+    my ($line) = grep { /127\.0\.0\.1:$port\b/ } @listening;
     # LISTEN  Recv-Q  Send-Q  Local ...  -- Send-Q is the backlog
     my ( undef, undef, $backlog ) = split ' ', $line // '';
     is( $backlog, $kernel, "port $port: the kernel queues $kernel" );
