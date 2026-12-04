@@ -1,0 +1,91 @@
+---
+claimed_at: 2026-12-04T11:13:36Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T11:13:36Z
+created: 2026-12-04T09:03:03Z
+id: 90
+priority: high
+started: 2026-12-04T11:13:36Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '1.103 CPAN Testers: the FAIL reports of Langertha-Knarr 1.103'
+updated: 2026-12-04T11:13:36Z
+---
+
+Langertha-Knarr 1.103 on CPAN Testers (2026-12-04): 18 FAIL, 33 PASS. The causes below are grouped by the first failing file and its first message; they are leads, not findings.
+
+Groups (count, first failing file :: first message; perl/OS):
+  6x t/97_workers_live.t :: Failed test '-w 2: 2 worker children' | +-----+----+-------+
+     5.44.0/darwinish, 5.44.0/dragonfly, 5.44.0/freebsd(2), 5.44.0/midnightbsd, 5.44.0/netbsd
+  3x t/97_workers_live.t :: Argument "2/8" isn't numeric in numeric gt (>) at …/Langertha/Role/HTTP.pm line N.
+     5.24.4/darwinish, 5.24.4/freebsd, 5.24.4/midnightbsd
+  2x t/98_listen_backlog.t :: Can't exec "/bin/ss": No such file or directory at t/98_listen_backlog.t line 44.
+     5.44.0/android(2)
+  2x t/97_workers_live.t :: Argument "3/8" isn't numeric in numeric gt (>) at …/Langertha/Role/HTTP.pm line N.
+     5.24.4/dragonfly, 5.24.4/freebsd
+  1x t/97_workers_live.t :: Failed test 'two workers answered' | +-----+----+-------+
+     5.38.2/linux
+  1x t/100_admin_routes.t :: Undefined subroutine &JSON::MaybeXS::true called at t/100_admin_routes.t line N.
+     5.24.4/MSWin32
+  1x t/65_manifest.t :: Error in tempfile() using template C:\Users\lab\AppData\Local\Temp\XXXXXXXXXX: Could not create temp file C:\Users\lab\AppData\Local\Temp\_kDWrqg4NJ: Permission denied at
+     5.42.3/MSWin32
+  1x t/88_capability_probe.t :: Failed test 'Ollama: one /api/show per instance, for its own model' | +------+------------------+-------+
+     5.44.0/cygwin
+  1x t/00-load.t :: at t/00-load.t line 46.
+     5.42.2/haiku
+
+Coordinator's reading: t/97_workers_live.t on BSDs (worker count), "Argument \"2/8\" isn't numeric" in Langertha/Role/HTTP.pm on 5.24 (a value read from the system?), /bin/ss missing on Android (t/98), JSON::MaybeXS::true in t/100 (old JSON::MaybeXS), tempfile on Windows (t/65), namespace::autoclean on Haiku (declared since k83? check). Coordinate with the open Langertha work on the board.
+
+Commits on main since 1.103 that touch a failing test file (may already cover a cause; confirm against the reports):
+t/97_workers_live.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/88_capability_probe.t
+  aabf635 Drop the fallbacks for Langertha older than 0.503, share the protocols' JSON codec and the env helpers
+t/65_manifest.t
+  aabf635 Drop the fallbacks for Langertha older than 0.503, share the protocols' JSON codec and the env helpers
+t/103_start_remote_config.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/119_start_token_auth.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/43_stream_finish_reason.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/44_stream_tool_calls.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/46_stream_usage.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/47_trace_upstream_model.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/29_reasoning_inbound.t
+  aabf635 Drop the fallbacks for Langertha older than 0.503, share the protocols' JSON codec and the env helpers
+t/84_image_translation.t
+  aabf635 Drop the fallbacks for Langertha older than 0.503, share the protocols' JSON codec and the env helpers
+t/121_authorizer_start.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/122_token_routes_preload.t
+  189ada8 Move the shared test helpers to t/lib/Test/Knarr (k88)
+t/66_manifest_absent.t (auf main entfernt/umbenannt)
+  aabf635 Drop the fallbacks for Langertha older than 0.503, share the protocols' JSON codec and the env helpers
+
+Done: every cause either fixed here (test red before, green after) or shown to be fixed on main already (name the commit) or a genuine platform limit (skip with reason, only there). Full suite green.
+
+2026-12-04 10:06 WIP analysis (reports read per cause, >=2 where there are two):
+- t/97 worker count = 0 on all BSDs (5.24 and 5.44) and Cygwin: children_of() reads only Linux-format /proc/N/stat via Path::Tiny->slurp, which flocks. BSD /proc is empty or another format; Cygwin's /proc refuses flock. The '2/8 isn't numeric' lines on 5.24 are only noise from Langertha/Role/HTTP.pm (scalar %args > 0) = Langertha k418; Knarr has no such spot (only keys %h / boolean %h). Fix: test helper reads /proc without lock, else POSIX ps -A -o pid= -o ppid=.
+- t/97 'two workers answered' (5.38 linux, 1x): the probe subtest asks sequentially; nothing forces a second worker to answer (poll wakes the last waiter first). Fix: parallel requests as in the prefork subtest.
+- t/98 Android: -x /bin/ss is true but ss cannot be executed. Fix: skip when ss does not run.
+- Card's 't/65 tempfile' group is misattributed. Windows 5.24 + 5.42: t/65 dies 'Test2 must be fully loaded before you start a new thread': its capability probe resolves gpu-box.internal (a DNS query from an offline test); a non-numeric host starts IO::Async's resolver helper = a thread on MSWin32. The tempfile error is t/75: t/74 forks, POSIX::_exit in a Win32 pseudo-fork ends the whole test (12 passed, no plan, Wstat 0), its tempdir is never cleaned; Test2 seeds srand by date, so t/75's Capture::Tiny tempfile gets the same name _kDWrqg4NJ -> a directory -> EACCES.
+- t/88 Win 5.42 + Cygwin: fixture upstream listens with IO::Async's default backlog 3; the probe opens 4 connections at once. Windows queues N, Linux N+1; reproduced on Linux with queuesize 2 (same 4 failures, [5] llava missing).
+- JSON::MaybeXS::true/false (Win 5.24): added in JSON::MaybeXS 1.004000 (its Changes); fixed on main by 1cd8278 (k85, floor 1.004000).
+- Haiku: every file fails only on Can't locate namespace/autoclean.pm; fixed on main by 1cd8278 (k83). Prereq scan of lib/bin/t: no other undeclared module.
+
+WIP: Ursache A (Worker-Zählung BSD/Cygwin, t/97) committet als 7d8744c. Ursache C (Android ss, t/98) fertig, verifiziert (alt rot mit nicht startbarem ss, neu Skip mit Grund; echtes ss: ok 1-4). Ursache D (Backlog des Test-Upstreams, t/88): queuesize 16, 3x PASS, Windows-Äquivalent (Linux queuesize 15) PASS, alt mit queuesize 2 auf Linux rot mit genau den 4 Fehlern der Win-/Cygwin-Berichte. Beide gehen jetzt als eigene Commits zum RM.
+
+WIP: C = 22cf374 (t/98), D = 785c2e5 (t/88). E (t/65, MSWin32 'Test2 must be fully loaded before you start a new thread!'): auf Linux nachgestellt mit IO_ASYNC_ROUTINE_MODEL=thread (gleiche Meldung); Ursache: Capability-Probe löst gpu-box.internal per DNS auf, der Resolver-Helfer ist auf MSWin32 ein Thread. Fix: probe_capabilities => 0 in surface_config (der Test prüft das Manifest, nicht die Probe; offline kein DNS). Danach PASS unter Thread-Modell, Resolver-Trace leer. Diagnose-Lauf der ganzen Suite unter Thread-Modell läuft, um weitere betroffene Tests zu finden. F (t/74 -> t/75): Pseudo-Fork-Kind beendet mit POSIX::_exit den ganzen Test nach 12 Tests ohne Plan, tempdir bleibt liegen, t/75 (Capture::Tiny tempfile, Permission denied) ist Folge. Fix: Worker-Teil nur mit echtem fork(), Skip 'needs a real fork()' nur auf MSWin32 (Konvention von t/97, t/120, t/121). Emuliert ($^O=MSWin32, fork() gibt im selben Prozess 0): alt 12 ok ohne Plan wie im Bericht, neu 1..18 mit 2 Skips; Linux 1..19 grün. Win-5.24 t/50/t/70/t/76 500er = JSON::MaybeXS::true (G, main 1cd8278).
+
+WIP: F = daea003 (t/74), E = 4319842 (t/65). Diagnose-Lauf der ganzen Suite mit IO_ASYNC_ROUTINE_MODEL=thread (Resolver-Modell von MSWin32): Files=94, Tests=5701, PASS; nicht-numerisch löst nur noch t/97 auf, im geforkten Server (t/97 skippt auf MSWin32) -> E betrifft nur t/65, auch für die PSGI-Tests, die mit Plack als Test-Requirement jetzt auf Windows laufen. B (t/97 Probe-Subtest, 1 Bericht Linux 5.38): hier nicht rot reproduzierbar (Messung 3 Läufe + 2 mit taskset -c 0: nacheinander gestellte Anfragen verteilten sich meist auf beide Worker, eine von 10 Viererrunden erreichte nur einen); Beleg aus dem Bericht: im selben Lauf war Subtest 3 (paralleles ask_parallel, 'two workers answer') grün, nur Subtest 4, der einzige mit nacheinander gestellten Anfragen, sah einen Worker. Fix: answer_parallel, Subtest 4 fragt 4 parallel wie die übrigen Zwei-Worker-Subtests; t/97 3x PASS. Commit läuft.
+
+Abschluss (Branch ct-1204, Basis = main 397901f, kein Rebase nötig). Je Ursache: A Worker-Zählung BSD/Cygwin (t/97) behoben 7d8744c; B nacheinander gestellte Probe-Anfragen (t/97) behoben d6083ef (hier nicht rot reproduzierbar, Beleg aus dem Bericht: paralleler Subtest im selben Lauf grün); C Android ss (t/98) Plattform-Skip mit Grund 22cf374; D Backlog des Test-Upstreams Win/Cygwin (t/88) behoben 785c2e5; E Resolver-Thread/DNS (t/65) behoben 4319842; F Pseudo-Fork (t/74, Folgefehler t/75) Plattform-Skip nur MSWin32 daea003; G JSON::MaybeXS::true (Win/5.24, t/46 t/47 t/50 t/70 t/76 t/77) auf main 1cd8278 (k85); H namespace::autoclean (Haiku) auf main 1cd8278 (k83); I 'Argument "N/8" isn't numeric' = Langertha Role/HTTP.pm, Langertha k418, Knarr hat keine scalar(%h)-Stelle. Alles reine Testkorrekturen, kein lib-Fix, kein Changes-Eintrag. Volle Suite prove -lr t/: Files=94, Tests=5701, PASS (t/120 und der Live-Teil von t/114 ohne KNARR_TEST_PG_* übersprungen); zusätzlich unter IO_ASYNC_ROUTINE_MODEL=thread: 94/5701 PASS. Also found: t/114_token_store_pg_live.t, Subtest 'fork: the child replaces the inherited connection…' forkt mit POSIX::_exit ohne MSWin32-Sperre (nur mit Live-PG erreichbar), nicht behoben.
+
+Also found erledigt (Auftrag des Koordinators): t/114_token_store_pg_live.t, Fork-Subtest skippt mit 'needs a real fork()' nur auf MSWin32, wie t/74 -> 3e2a51b. Nachweis ohne Live-PG: perl -c syntax OK; offline (KNARR_TEST_PG_* ungesetzt) prove -lv: Tests=5, PASS, 'live part skipped'. Der Subtest selbst lief hier nicht (kein Live-PG).
