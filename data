@@ -1,0 +1,30 @@
+---
+class: standard
+completed: 2026-12-04T20:54:43Z
+created: 2026-12-04T20:30:50Z
+id: 93
+priority: high
+started: 2026-12-04T20:54:43Z
+status: done
+tags:
+- tests
+- windows
+- smoke
+title: 't/85: the ''not never'' bound of 3 s is missed on a loaded Windows smoker'
+updated: 2026-12-04T20:54:43Z
+---
+
+Pre-release smoke on Windows (Strawberry 5.42, machoke, a loaded VM host): t/85_upstream_timeouts.t fails 1 of 82:
+
+    Failed test 'native openai sync, no answer: answered after the timeout, not never (3.84753012657166s)'
+    at t/85_upstream_timeouts.t line 142.
+
+The upstream timeout is 0.5 s, and the check `$took < 3` is meant to prove "answered after the timeout, not never". The client's own timeout is 10 s (`timeout => 10`), so any answer below that already proves Knarr answered and the client did not give up. 3 s is a margin that a slow or loaded smoker (Windows VMs, cygwin, busy BSD hosts) can miss. The previous Windows run passed it.
+
+Done when:
+- The "not never" checks in t/85 (and the same pattern in the other timeout tests: grep for `$took <` or similar wall-clock bounds) use a bound tied to what they prove: below the client's timeout, with the reason in a comment. Keep any check that really needs a tight bound, and state why it does.
+- Where a lower bound matters (answered no earlier than the timeout), keep it.
+- The suite passes. The hub reruns the Windows smoke.
+- No Changes line for a test-only margin unless the {{$NEXT}} section has no line covering test robustness; if one is added, no card number.
+
+Commit ea264f7 on ct-1204i: bounds tied to client timeout in t/85,t/87 (+t/86,88,114); lower bounds kept; prove -lr t/ PASS 5705 tests. No Changes line.
