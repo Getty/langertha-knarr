@@ -319,6 +319,9 @@ subtest 'blocking lookup (PSGI): notifications delivered before the query' => su
 };
 
 subtest 'fork: the child replaces the inherited connection, the parent keeps its own' => sub {
+  # MSWin32 only emulates fork() with a thread, whose POSIX::_exit ends the
+  # whole test (k90).
+  skip_all 'needs a real fork()' if $^O eq 'MSWin32';
   my $parent_pid = $store->_dbh->{pg_pid};
   my $child = fork;
   die "fork: $!" unless defined $child;
