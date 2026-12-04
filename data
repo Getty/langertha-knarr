@@ -1,0 +1,32 @@
+---
+claimed_at: 2026-12-04T14:33:53Z
+claimed_by: cli-worker
+class: standard
+completed: 2026-12-04T14:33:53Z
+created: 2026-12-04T14:12:10Z
+id: 91
+priority: high
+started: 2026-12-04T14:33:53Z
+status: done
+tags:
+- test
+- windows
+- cpantesters
+title: t/75 passes a multi-line -e program, which Windows' command line mangles
+updated: 2026-12-04T14:33:53Z
+---
+
+Windows pre-release smoke (Strawberry perl 5.24.4 and 5.42.3, MSWin32-x64): t/75_cli_options.t fails 71 of 77 on both perls. Every other file passes (96 files, 5683 tests).
+
+    # Failed test 'knarr -c FILE start: exits cleanly'
+    #   got 65280, expected 0
+    # syntax error at -e line 1, at EOF
+    # Execution of -e aborted due to compilation errors.
+
+Cause (coordinator's reading): knarr() runs the multi-line $harness as `system $^X, ..., '-e', $harness, '--', @argv`. On MSWin32, system LIST still turns the arguments into one command line. An argument with newlines and embedded double quotes ("Langertha::Knarr::CLI::Cmd::${cmd}::execute") gets cut or re-quoted, so perl sees a truncated program. t/94_discovered_collision.t also passes '-e' and may share the pattern.
+
+Done: the harness goes to a temporary .pl file that the child runs as `$^X -I... FILE -- @argv`, or an equivalent that does not pass program text on the command line. Any other test that passes a multi-line or quote-carrying -e to a child does the same. Prove it on Linux as far as you can, e.g. with a test that the child is started without '-e', and keep the full suite green. The hub re-runs the Windows smoke.
+
+Commit 6fe0caa on ct-1204b. t/75 harness + --help probe and t/94 seed script now run as temp .pl files (no -e); a file child gets '--' in @ARGV, so '--' dropped. New t/75 test asserts no -e/newline/quote in the child command line (checks the test's own start: red only against the old harness, not against lib/). Full suite offline: 94 files, 5705 tests pass. Other tests (t/10, t/97, t/120) already pass simple args or files. Hub re-runs Windows smoke.
+
+Changes entry added, commit 19ffe49 on ct-1204b.
