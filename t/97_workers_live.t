@@ -50,7 +50,9 @@ sub answer {
 
 # $n requests at once, each from its own short-lived client process: while
 # one worker sleeps in its handler, the others must take the next ones.
-sub ask_parallel {
+# Requests one after another prove nothing: the kernel may hand every one
+# to the same idle worker (k90).
+sub answer_parallel {
   my ($port, $n) = @_;
   my @kids;
   for ( 1 .. $n ) {
@@ -58,22 +60,24 @@ sub ask_parallel {
     my $pid = fork // die "fork: $!";
     unless ($pid) {
       close $r;
-      print {$w} ( ask($port) // '' );
+      print {$w} ( answer($port) // '' );
       close $w;
       POSIX::_exit(0);
     }
     close $w;
     push @kids, [ $pid, $r ];
   }
-  my @pids;
+  my @answers;
   for my $k (@kids) {
     my $fh = $k->[1];
     my $got = do { local $/; <$fh> };
     waitpid( $k->[0], 0 );
-    push @pids, $got if defined $got && length $got;
+    push @answers, $got if defined $got && length $got;
   }
-  return @pids;
+  return @answers;
 }
+
+sub ask_parallel { map { /\Apid:(\d+)/ ? $1 : () } answer_parallel(@_) }
 
 sub wait_until {
   my ($timeout, $cond) = @_;
@@ -230,8 +234,8 @@ subtest 'workers => 2: discovery and probe run once, before the fork' => sub {
 
   my %learned;
   wait_until( 30, sub {
-    for ( 1 .. 4 ) {
-      my ($pid, $l) = ( answer($port) // '' ) =~ /\Apid:(\d+) learned:(\d)/ or next;
+    for ( answer_parallel( $port, 4 ) ) {
+      my ($pid, $l) = /\Apid:(\d+) learned:(\d)/ or next;
       $learned{$pid} = $l;
     }
     keys %learned >= 2 ? 1 : ();
