@@ -84,6 +84,9 @@ sub surface_config {
     passthrough => { openai => 'http://passthrough-target.internal/v1' },
     langfuse => { public_key => 'pk-lf-langfuse-public', secret_key => 'sk-lf-langfuse-secret',
       url => 'http://internal-upstream.example:3000' },
+    # The probe would resolve gpu-box.internal: a DNS query from an offline
+    # test, and on MSWin32 a resolver thread Test2 refuses (k90).
+    probe_capabilities => 0,
     %extra,
   } );
 }
