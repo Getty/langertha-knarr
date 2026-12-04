@@ -2,6 +2,9 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
+    - The token_auth tests pass where DBD::Pg is not installed: they
+      skip what needs the PostgreSQL driver instead of failing.
+
     - The CLI and discovery tests run their child perls from script
       files, so they pass on Windows, where a multi-line -e program was
       cut short on the command line.

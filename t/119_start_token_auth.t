@@ -73,7 +73,7 @@ sub run_cmd {
 
 sub without_pg(&) {
   my ($code) = @_;
-  local %INC = %INC;
+  local @INC{qw( DBI.pm DBD/Pg.pm )};   # only these two keys: modules loaded inside keep their %INC entry
   delete @INC{qw( DBI.pm DBD/Pg.pm )};
   local @INC = ( sub { return unless $_[1] =~ m{\A(?:DBI|DBD/Pg)\.pm\z}; die "hidden for the test\n" }, @INC );
   return $code->();

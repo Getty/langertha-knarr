@@ -98,8 +98,12 @@ $store->add( token => $TOKEN, model => 'm-one', provider => 'local', expires => 
   isa_ok( $same->handler, ['Langertha::Knarr::Handler::TokenRoutes'], '... a TokenRoutes handler again' );
   ok( $same->handler != $stack->handler, '... a new handler' );
   is( $same->config->upstream_timeout, 7, '... for the new config' );
-  my $other = $stack->with_config( config_of( token_auth => token_auth( relation => 'another' ) ) );
-  ok( $other->authorizer != $stack->authorizer, 'with_config, another token_auth section: a new authorizer' );
+  SKIP: {
+    skip 'DBD::Pg not installed (another token_auth section builds the PostgreSQL store)', 1
+      unless eval { require DBD::Pg; 1 };
+    my $other = $stack->with_config( config_of( token_auth => token_auth( relation => 'another' ) ) );
+    ok( $other->authorizer != $stack->authorizer, 'with_config, another token_auth section: a new authorizer' );
+  }
   my $none = $stack->with_config(
     Langertha::Knarr::Config->new( data => { models => { m => { engine => 'OpenAI', api_key => 'k' } } } ) );
   is( $none->authorizer, undef, 'with_config without token_auth: none' );
@@ -120,7 +124,7 @@ SKIP: {
 
 # --- a missing DBD::Pg stops the build with a clear text
 {
-  local %INC = %INC;
+  local @INC{qw( DBI.pm DBD/Pg.pm )};
   delete @INC{qw( DBI.pm DBD/Pg.pm )};
   local @INC = ( sub { return unless $_[1] =~ m{\A(?:DBI|DBD/Pg)\.pm\z}; die "hidden for the test\n" }, @INC );
   my $stack = Langertha::Knarr::Stack->new( config => config_of(), loop => $loop );
