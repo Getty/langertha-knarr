@@ -143,7 +143,11 @@ my $upstream = Net::Async::HTTP::Server->new(
   },
 );
 $loop->add($upstream);
-$upstream->listen( addr => { family => 'inet', socktype => 'stream', ip => '127.0.0.1', port => 0 } )->get;
+# The probe opens four connections at once. IO::Async's default backlog of 3
+# holds four on Linux (backlog + 1) but three on Windows and Cygwin, which
+# turn the fourth away until after probe_timeout (k90).
+$upstream->listen( addr => { family => 'inet', socktype => 'stream', ip => '127.0.0.1', port => 0 },
+  queuesize => 16 )->get;
 my $up = 'http://127.0.0.1:' . $upstream->read_handle->sockport;
 
 my $client = Net::Async::HTTP->new( max_connections_per_host => 0 );
