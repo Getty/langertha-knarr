@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use Test2::V0;
 use POSIX ();
+use Fcntl qw( LOCK_EX );
 use Time::HiRes qw( sleep time );
 use Scalar::Util qw( refaddr );
 use HTTP::Request;
@@ -557,8 +558,54 @@ sub cli_start {
   return ( $pid, $port, $err );
 }
 
+# The worker count below reads the process table as the platforms give it
+# (k90): Linux and Cygwin a /proc/<pid>/stat, the BSDs an empty /proc or one
+# with their own status files, and ps.
+subtest 'children_of: /proc/<pid>/stat, else ps' => sub {
+  my $linux = tempdir( CLEANUP => 1 );
+  my %stat = (
+    100 => '100 (perl) S 1 100',
+    101 => '101 (knarr) S 100 100',
+    102 => '102 (a (b) c) R 100 100',
+    103 => '103 (perl) S 101 100',
+  );
+  for my $pid ( keys %stat ) {
+    path( $linux, $pid )->mkpath;
+    path( $linux, $pid, 'stat' )->spew("$stat{$pid} 0 0 0\n");
+  }
+  my @ps = ( "  100     1\n", "  201   100\n", "  202   100\n", "  203   201\n" );
+  is( [ children_of( 100, proc => $linux, ps => \@ps ) ], [ 101, 102 ],
+    'Linux, Cygwin: from /proc/<pid>/stat, comm with spaces and parens' );
+
+  my $empty = tempdir( CLEANUP => 1 );
+  is( [ children_of( 100, proc => $empty, ps => \@ps ) ], [ 201, 202 ],
+    'FreeBSD without procfs, an empty /proc: from ps' );
+
+  my $bsd = tempdir( CLEANUP => 1 );
+  path( $bsd, 201 )->mkpath;
+  path( $bsd, 201, 'status' )->spew("perl 201 100 201 201 - noflags 0,0 0,0 0,0 nochan 1001 1001 1001 -\n");
+  is( [ children_of( 100, proc => $bsd, ps => \@ps ) ], [ 201, 202 ],
+    'BSD procfs (status files, no stat): from ps' );
+
+  # Cygwin's /proc refuses flock, so a locking read finds nothing there;
+  # here a file held locked stands in for it, on which a locking read waits.
+  open my $held, '<', path( $linux, 101, 'stat' ) or die "open: $!";
+  flock( $held, LOCK_EX ) or die "flock: $!";
+  my @kids = eval {
+    local $SIG{ALRM} = sub { die "blocked on the lock\n" };
+    alarm 5;
+    my @k = children_of( 100, proc => $linux, ps => \@ps );
+    alarm 0;
+    @k;
+  };
+  alarm 0;
+  is( \@kids, [ 101, 102 ], '/proc is read without a lock' ) or diag $@;
+  close $held;
+};
+
 subtest 'knarr start: worker count from -w, workers: and KNARR_WORKERS' => sub {
-  plan skip_all => 'needs /proc to count the workers' unless -d '/proc';
+  plan skip_all => 'no process table to count the workers: no /proc/<pid>/stat, no ps -o'
+    unless %{ process_parents() };
   require HTTP::Tiny;
   for my $case (
     [ '-w 2',                          2, argv => [ '-w', 2 ] ],
@@ -604,16 +651,35 @@ subtest 'knarr start: a bad worker count stops it before the banner' => sub {
   }
 };
 
-sub children_of {
-  my ($ppid) = @_;
-  my @kids;
-  for my $stat ( glob '/proc/[0-9]*/stat' ) {
-    my $line = eval { path($stat)->slurp } // next;
+# pid => parent pid of every process, empty when nothing tells: from the
+# Linux-format /proc/<pid>/stat (Linux, Cygwin), else from POSIX ps -- the
+# BSDs' /proc is empty or holds another format (k90). The stat files are read
+# without a lock: Cygwin's /proc refuses flock, which Path::Tiny's slurp
+# takes. $src{proc} (a directory) and $src{ps} (ps output lines) stand in for
+# the system's.
+sub process_parents {
+  my (%src) = @_;
+  my %parent;
+  for my $stat ( glob( ( $src{proc} // '/proc' ) . '/[0-9]*/stat' ) ) {
+    open my $fh, '<', $stat or next;
+    my $line = <$fh> // next;
     # pid (comm) state ppid ...; comm may hold spaces and parens.
-    my ($pid, $parent) = $line =~ /\A(\d+) \(.*\) \S+ (\d+) / or next;
-    push @kids, $pid if $parent == $ppid;
+    my ($pid, $ppid) = $line =~ /\A(\d+) \(.*\) \S+ (\d+) / or next;
+    $parent{$pid} = $ppid;
   }
-  return @kids;
+  return \%parent if %parent;
+  my @ps = $src{ps} ? @{ $src{ps} } : `ps -A -o pid= -o ppid= 2>/dev/null`;
+  for (@ps) {
+    my ($pid, $ppid) = /\A\s*(\d+)\s+(\d+)\s*\z/ or next;
+    $parent{$pid} = $ppid;
+  }
+  return \%parent;
+}
+
+sub children_of {
+  my ($ppid, %src) = @_;
+  my $parent = process_parents(%src);
+  return sort { $a <=> $b } grep { $parent->{$_} == $ppid } keys %$parent;
 }
 
 done_testing;
