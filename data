@@ -1,0 +1,50 @@
+---
+class: standard
+completed: 2026-12-04T17:46:08Z
+created: 2026-12-04T17:05:40Z
+id: 92
+priority: high
+started: 2026-12-04T17:46:08Z
+status: done
+tags:
+- tests
+- smoke
+title: Tests fail where DBD::Pg is not installed (t/118, t/119)
+updated: 2026-12-04T17:46:08Z
+---
+
+Without DBD::Pg installed (a CPAN smoker: requires only), two test files fail on every perl. The pre-release smoke found it (bin/smoke --perl 32int has no DBD::Pg), and it reproduces on any perl with:
+
+    PERL5OPT=-MTest::Without::Module=DBD::Pg prove -l t/118_token_auth_wiring.t t/119_start_token_auth.t
+
+t/118_token_auth_wiring.t: all 19 subtests pass, then the file dies without done_testing:
+
+    token_auth backend postgresql needs DBD::Pg at constructor Langertha::Knarr::TokenStore::Pg::new (...) line 281.
+    # Looks like your test exited with 2 after test #19.
+
+t/119_start_token_auth.t: 12 of 42 fail (19-22, 34-40, 42). In the smoke log each `knarr start/check/models` call gets back a compile error instead of its exit:
+
+    Subroutine _prelude redefined at .../Import/Into.pm line 9.
+    Compilation failed in require at .../Langertha.pm line 9.
+    BEGIN failed--compilation aborted at .../Langertha.pm line 9.
+    Compilation failed in require at .../Langertha/Knarr/Config.pm line 9.
+    ...
+    Compilation failed in require at .../Langertha/Knarr/CLI/Cmd/Start.pm line 75.
+
+The same log shows "Subroutine ... redefined" for File/Copy.pm and YAML/PP/Schema/Core.pm, so modules are compiled a second time.
+
+Suspected cause (verify first): both files hide DBD::Pg with
+
+    local %INC = %INC;
+    delete @INC{qw( DBI.pm DBD/Pg.pm )};
+    local @INC = ( sub { ... die "hidden for the test\n" }, @INC );
+
+When the block exits, %INC is restored from the copy, so every module first loaded inside the block loses its %INC entry and the next require compiles it again. That produces the redefined warnings, then a failed compile of Langertha.pm / Import::Into. In t/118, a later part builds the default PostgreSQL store without a skip for a missing DBD::Pg.
+
+Done when:
+- The two files (and every other test using the `local %INC` pattern: grep for it) hide DBI/DBD::Pg without dropping modules that load inside the block: save and restore only those two keys, and keep the @INC hook local.
+- Every place that builds the default PostgreSQL store skips, or uses the mock, when DBD::Pg is missing.
+- Red proof: the PERL5OPT command above fails before the change and passes after it. The full suite passes both with and without DBD::Pg hidden.
+- Changes: one line under {{$NEXT}} saying what changes for users (the tests pass where DBD::Pg is not installed), with no card number.
+
+Commit 33dc027 on ct-1204e. Red: PERL5OPT=-MTest::Without::Module=DBD::Pg prove t/118 t/119 failed (118 died after 19, 119 12/42); green after. Full suite 5705 tests PASS with and without DBD::Pg hidden. Cause confirmed: local %INC=%INC dropped entries of modules loaded inside the block.
