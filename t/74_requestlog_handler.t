@@ -104,22 +104,31 @@ my $session = Langertha::Knarr::Session->new( id => 's' );
     $drlog->end_request( $h, output => 'x' );
   };
   $log_one->() for 1 .. 2;
-  my $child = fork // die "fork: $!";
-  unless ($child) {
-    $log_one->();   # a worker forked with the same sequence state
-    POSIX::_exit(0);
+  # MSWin32 only emulates fork() with a thread, whose POSIX::_exit ends the
+  # whole test before done_testing (k90).
+  my $real_fork = $^O ne 'MSWin32';
+  my $child;
+  if ($real_fork) {
+    $child = fork // die "fork: $!";
+    unless ($child) {
+      $log_one->();   # a worker forked with the same sequence state
+      POSIX::_exit(0);
+    }
+    waitpid( $child, 0 );
   }
-  waitpid( $child, 0 );
   $log_one->();
 
   my @names = sort map { $_->basename } path($dir)->children;
-  is( scalar @names, 4, 'four requests in one millisecond: four files' ) or diag "@names";
   like( $_, qr/\A20260929_201530_123_\d+-\d+_openai_gpt-4o\.json\z/,
     "$_: timestamp_pid-seq_format_model.json" ) for @names;
-  my %pids = map { /_(\d+)-\d+_/ ? ( $1 => 1 ) : () } @names;
-  is( [ sort keys %pids ], [ sort( $$, $child ) ], 'named by the process that wrote them' );
   is( [ sort map { /-(\d+)_/ } grep { /_${$}-/ } @names ], [ 1, 2, 3 ],
     'numbered per process' );
+  SKIP: {
+    skip 'needs a real fork()', 2 unless $real_fork;
+    is( scalar @names, 4, 'four requests in one millisecond: four files' ) or diag "@names";
+    my %pids = map { /_(\d+)-\d+_/ ? ( $1 => 1 ) : () } @names;
+    is( [ sort keys %pids ], [ sort( $$, $child ) ], 'named by the process that wrote them' );
+  }
 }
 
 done_testing;
