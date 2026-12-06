@@ -1,0 +1,41 @@
+---
+class: standard
+completed: 2026-12-06T19:24:46Z
+created: 2026-11-10T03:01:05Z
+id: 83
+priority: high
+started: 2026-12-06T19:24:46Z
+status: done
+tags:
+- ci
+title: 'release-binaries red for 1.103: namespace::autoclean missing from the binary'
+updated: 2026-12-06T19:24:46Z
+---
+
+The `release-binaries` workflow failed for tag 1.103 (2026-10-25, the latest run of that workflow) on x86_64 and aarch64, step "Verify binary". Run: `gh run view 40149008131 -R Getty/langertha-knarr --log-failed`.
+
+    build-binary: not bundled, does not load: Langertha::Knarr (Can't locate namespace/autoclean.pm in @INC ...)
+    build-binary: not bundled, does not load: Langertha::Knarr::Authorizer::Token (...)
+    build-binary: not bundled, does not load: Langertha::Knarr::Handler::TokenRoutes (...)
+    FAIL: knarr start: server exited
+    Can't locate namespace/autoclean.pm ... at inc/lib/Langertha/Knarr/Authorizer/StaticKey.pm line 7.
+
+`namespace::autoclean` is used by the modules but is neither installed in the build environment nor packed, so the release 1.103 has no working binaries attached.
+
+## Steps
+
+1. Check on `main` whether `namespace::autoclean` is declared in `cpanfile` (runtime requires) and reaches the binary build's module list; add it where it is missing.
+2. Run the binary build and its verify step locally the way the workflow does.
+3. Say on the card whether the 1.103 binaries should be rebuilt (`gh workflow run` on the tag) or whether the next release carries the fix; that choice is the maintainer's.
+
+## Proof
+
+The local binary starts (`knarr start` passes the verify script), and the workflow's next run is green.
+
+Audit finding (core Langertha cleanup session): the cause is namespace::autoclean used in three classes but not declared: lib/Langertha/Knarr/Handler/TokenRoutes.pm:11, Authorizer/Token.pm:8, Authorizer/StaticKey.pm:7. The other 28 Moose classes use neither autoclean nor no Moose. Option (a) requires namespace::autoclean: binary grows by one file, since namespace::clean, B::Hooks::EndOfScope and Package::Stash are already packed. Option (b) drop the three lines. House rule (getty-perl-moose) wants autoclean in every class, repo practice does not: decide. Recommendation: (a).
+
+namespace::autoclean declared in 1cd8278 (option a). Still open for the maintainer: rebuild the 1.103 binaries (step 3 of the card); not verified in a fresh environment or CI.
+
+31cf386 (ct-1206o): cpanfile already declares namespace::autoclean (1cd8278), nothing else missing. Fresh perl:5.40-bookworm container (cpanm --installdeps + PAR::Packer, build-binary, verify-binary, check-binary-libs, x86_64) all green, 0 not-bundled warnings, 694 modules. New t/115 compares cpanfile with lib/bin loads: red against the cpanfile before 1cd8278, green now. Suite 5708 tests PASS. Step 3: 1.103 binaries not rebuilt, 1.104 carries the fix. Also found: ScanDeps prints uninitialized-value warnings during pp (harmless).
+
+2026-12-06 19:24 Merged 31cf386 to main (hub). 1.104 carries the fix; the 1.103 binaries are not rebuilt.
