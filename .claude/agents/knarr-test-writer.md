@@ -5,6 +5,7 @@ model: sonnet
 skills:
   - getty-perl-core
   - perl-ai-langertha
+  - langertha-coordination
   - knarr-core
   - perl-io-async-future
   - kanban-issues-karr-ticket

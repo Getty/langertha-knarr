@@ -6,6 +6,7 @@ skills:
   - getty-perl-core
   - getty-perl-moo
   - perl-ai-langertha
+  - langertha-coordination
   - knarr-core
   - kanban-issues-karr-ticket
 ---

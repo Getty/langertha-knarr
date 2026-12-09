@@ -16,6 +16,7 @@ principle is a shared house rule (skilletor bundle `getty-cpan-dist@getty`), the
 | CLI, Config, Router, Tracing, RequestLog (the Moo side) | `knarr-cli-worker` |
 | Write/extend tests | `knarr-test-writer` |
 | Commits, `Changes`, card → done, pre-release audit | `knarr-release-manager` |
+| Before a plan or design that depends on what LLM providers accept (wire quirks, tool calling, auth, models, pricing) — read-only | `langertha-llm-advisor` (shared, source `langertha`) |
 
 The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. Skill sources live under `.claude/skills/`.

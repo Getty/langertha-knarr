@@ -11,7 +11,7 @@ Langertha::Knarr — universal LLM hub: proxy, server and translator across
 OpenAI/Anthropic/Ollama/A2A/ACP/AG-UI. Read first: the Handler role, the Protocol module pair,
 and `Request`/`Response`/`Stream`. "Looks orthogonal" is dangerous across the
 handler-decorator chain (Tracing/RequestLog wrap any handler). The sibling Langertha repos each
-have their own board.
+have their own board; cross-repo work, pins and release order: skill `langertha-coordination`.
 
 ## Agent team
 
@@ -22,6 +22,7 @@ have their own board.
 | Write/extend tests | `knarr-test-writer` |
 | Commits, `Changes`, card → done, pre-release audit | `knarr-release-manager` |
 | Read-only research, audit, gap analysis | `knarr-worker` ("read-only, change nothing") |
+| Provider wire quirks, tool calling, auth, models, pricing before a plan or ADR (read-only) | `langertha-llm-advisor` (shared, source `langertha`) |
 
 Behavior-relevant = runtime behavior, public API, request/response handling, the raw
 passthrough path, protocol formatting and streaming, routing, tracing, config parsing, error

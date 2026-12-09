@@ -24,10 +24,14 @@
       "kanban-issues-karr-ticket@karr",
       "perl-ai-langertha@langertha",
       "perl-io-async-future@getty",
-      "perl-release-dist-ini@getty"
+      "perl-release-dist-ini@getty",
+      "langertha-coordination@langertha"
     ],
     "bundles": [
       "getty-cpan-dist@getty"
+    ],
+    "agents": [
+      "langertha-llm-advisor@langertha"
     ]
   },
   "targets": [

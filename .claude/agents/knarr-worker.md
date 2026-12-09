@@ -5,6 +5,7 @@ model: inherit
 skills:
   - getty-perl-core
   - perl-ai-langertha
+  - langertha-coordination
   - knarr-core
   - getty-perl-moose
   - perl-io-async-future
