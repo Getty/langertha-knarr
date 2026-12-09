@@ -1,0 +1,34 @@
+---
+class: standard
+completed: 2026-12-09T20:12:20Z
+created: 2026-12-09T19:47:40Z
+id: 94
+priority: high
+started: 2026-12-09T20:07:49Z
+status: done
+tags:
+- claude-setup
+- family
+title: 'Agent team: install langertha-coordination and the shared advisor, bring the
+  setup up to date'
+updated: 2026-12-09T20:12:56Z
+---
+
+Goal: this repo's agent team works well with Langertha core and is on the current house state before work continues elsewhere.
+
+Starts after langertha k444 is on GitHub main (it adds the skill `langertha-coordination` and the shared agent `langertha-llm-advisor` to the skilletor source `langertha`; the exact names are noted on that card).
+
+1. `.claude/skilletor.json`: install `langertha-coordination@langertha` and the shared advisor agent, then `skilletor sync`. Add `langertha-coordination` to the `skills:` of the workers and the test-writer; name the advisor in the delegation part of CLAUDE.md and the rules lane table.
+2. Wherever this repo repeats family facts (core dependency direction, how to file on the core board, pins, release order), point to langertha-coordination instead of keeping a second copy.
+3. `skilletor sync` clean, `skilletor check` "up to date", plugins in `.claude/settings.json` as in the other Langertha repos (superpowers, ruler, skilletor; getty marketplace declared).
+4. Check: `ack-team check` green (OWNERS warning aside); the core skill in house format (100–180 lines); every agent skill resolves.
+
+Done when: committed on main through this repo's release-manager, tree clean.
+
+Limits: no live provider calls, no docker run -d / docker exec, no push, tag or release.
+
+ready for review, commit 96ebd5d
+
+Committed as 96ebd5d on main (local, not pushed): langertha-coordination + agent langertha-llm-advisor installed; coordination skill in skills: of worker, cli-worker, test-writer; advisor in CLAUDE.md and rules lane table; family facts point to langertha-coordination. skilletor check up to date; ack-team check no errors (pre-existing warnings only: Agent not in disallowedTools of release-manager/test-writer, no secret deny list, no .ack.md, no OWNERS). Coordination skill 153 lines.
+
+Reviewed by the hub: skilletor sync, ack-team check and housecheck green. Pushed 96ebd5d.
