@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-10T00:44:47Z
+id: 95
+priority: high
+status: backlog
+tags:
+- errors
+- '0.600'
+title: on_fail reads the Future failure category; core 0.600 moves it to Langertha::Error->category
+updated: 2026-12-10T00:44:47Z
+---
+
+From core k454 (2026-12-10, not yet released). In core 0.600 every failed engine _f call fails with a Langertha::Error alone: ->get / await throw the object itself (Future rethrows a failure with more than one element as a Future::Exception, so the category could not stay the second failure value). The category Net::Async::HTTP gave (timeout, stall_timeout, connect, ...) is on $err->category; the http response/request details are gone from the failure (the request held the API key and prompt). Knarr.pm on_fail reads ($err, $category) from the failure list to map a timeout to 504; against that core t/87_handler_timeouts.t goes red. Fix: read $err->category when the error is a Langertha::Error (ref and isa check), keep the old path for async_request_f, whose contract is unchanged. Also usable: $err->kind eq transport, $err->is_retryable. Coupled release with core 0.600.
