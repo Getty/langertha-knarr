@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-10T01:50:30Z
+id: 96
+priority: medium
+status: backlog
+tags:
+- security
+- config
+- '0.600'
+title: 'LANGERTHA_ENGINE_<NAME>_URL: keys read from the environment in Router and
+  passed to the constructor bypass core''s url rule'
+updated: 2026-12-10T01:50:30Z
+---
+
+From the core k446 review (2026-12-10, core 0.600, not yet released). Core gains LANGERTHA_ENGINE_<NAME>_URL (and a per-engine config file) that can move an engine to another host; core then refuses to send the legacy key there and only uses LANGERTHA_ENGINE_<NAME>_API_KEY or a constructor key. Handler/Router.pm around line 250 reads keys from the environment itself and passes them to the constructor, so core sends them to whatever url the variable set. Decide: skip the own environment key when the engine url was moved by the environment or a config, or leave the key lookup to core. Related: k95 (failure category on Langertha::Error).
