@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-10T03:43:56Z
+id: 97
+priority: low
+status: backlog
+tags:
+- config
+- reasoning
+- '0.600'
+title: Knarr::Reasoning::budget_policy reads the built-in profile table directly and
+  does not see reasoning profiles from an engine configuration
+updated: 2026-12-10T03:43:56Z
+---
+
+From core k446 phase 5 (2026-12-10, core 0.600, not yet released). Core engines now resolve the reasoning profile through the engine ($engine->reasoning_profile_for($model)), which checks reasoning_profiles rules from that engine class configuration file (~/.config/langertha/engines/<name>.yaml) before the built-in table. Knarr::Reasoning::budget_policy calls the built-in table directly (Langertha::Reasoning::BudgetPolicy / Profile->for_model), so a model a user gave a profile to in the file gets the built-in or provider-default policy here. Nothing breaks. Decide whether knarr should ask the engine when it has one in hand. Related: k95, k96.
