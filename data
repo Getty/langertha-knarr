@@ -1,0 +1,28 @@
+---
+class: standard
+completed: 2026-12-12T01:23:56Z
+created: 2026-12-12T01:18:28Z
+id: 98
+priority: medium
+started: 2026-12-12T01:19:31Z
+status: done
+tags:
+- agents
+- owners
+title: 'OWNERS: one write owner per path, used before assignment and review'
+updated: 2026-12-12T01:24:01Z
+---
+
+Add an OWNERS map so every tracked path has one write owner, and make the team use it.
+
+1. OWNERS at the top of the repo: `path<TAB>owner`, first line a `#` comment ("exact path wins, else the longest directory prefix"). Owners are this repo's own agent names, or `main` for the main session. Derive the split from the agent descriptions and the lane table in the rules: code, tests, POD/docs, Changes and release files, the special lanes (wire/async/sim/cli/binary/relay/service/protocol, whatever this repo has). Where two agents could both claim a directory, decide by the narrower lane and use a longer prefix or an exact path. `.claude/`, `CLAUDE.md`, `OWNERS`, `.gitignore`, `.worktreeinclude` -> `main`. The shared `langertha-llm-advisor` writes nothing and owns nothing.
+2. The repo rules (`.claude/rules/<repo>-rules.md`, not the `.local.*` bundle rules) get one sentence: OWNERS is the authoritative write map; before assigning and before review, look up every touched path in it; an unknown owner is fixed in OWNERS first. Keep the rules file at 90 lines or fewer.
+3. CLAUDE.md names OWNERS in its delegation part in one line.
+
+Done when: `ack-team check` (agent-construction-kit bin) shows no `owners` warn and nothing missing; `git ls-files | xargs ack-team owner --` reports every file ok; `fleet-housecheck` 0 errors. One commit through the release-manager, staged by path, not pushed.
+
+2026-12-12 01:21 OWNERS angelegt, Commit bd0a8e6 (Branch worktree-k98-owners, nicht gepusht). ack-team check: owners ok; ack-team owner: alle Dateien ok; fleet-housecheck: 0 Fehler. Regeln 69 Zeilen.
+
+k98 bd0a8e6 bereit zum Review
+
+Reviewed by the hub: every tracked file owned, fleet-housecheck 0 errors. Pushed bd0a8e6. guard and ack (settings permissions, .ack.md) wait for the maintainer's go and come as their own card.
