@@ -24,6 +24,9 @@ have their own board; cross-repo work, pins and release order: skill `langertha-
 | Read-only research, audit, gap analysis | `knarr-worker` ("read-only, change nothing") |
 | Provider wire quirks, tool calling, auth, models, pricing before a plan or ADR (read-only) | `langertha-llm-advisor` (shared, source `langertha`) |
 
+`OWNERS` is the authoritative write map: before assigning and before review, look up every
+touched path in it; an unknown owner is fixed in `OWNERS` first.
+
 Behavior-relevant = runtime behavior, public API, request/response handling, the raw
 passthrough path, protocol formatting and streaming, routing, tracing, config parsing, error
 handling, tests, performance. Pure prose docs and `Changes` notes are not.

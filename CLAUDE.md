@@ -18,6 +18,8 @@ principle is a shared house rule (skilletor bundle `getty-cpan-dist@getty`), the
 | Commits, `Changes`, card → done, pre-release audit | `knarr-release-manager` |
 | Before a plan or design that depends on what LLM providers accept (wire quirks, tool calling, auth, models, pricing) — read-only | `langertha-llm-advisor` (shared, source `langertha`) |
 
+`OWNERS` maps every path to its one write owner — look touched paths up before assigning and before review.
+
 The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. Skill sources live under `.claude/skills/`.
 
