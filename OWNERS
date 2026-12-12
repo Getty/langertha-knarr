@@ -26,3 +26,4 @@ docker-compose.yml	knarr-release-manager
 .env.example	knarr-release-manager
 .github/	knarr-release-manager
 scripts/	knarr-release-manager
+.ack.md	main
