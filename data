@@ -1,0 +1,20 @@
+---
+block_reason: 'Decision: ship DBD::Pg in the Docker image (A) or document a derived
+  image (B)?'
+blocked: true
+class: standard
+created: 2026-12-14T23:58:30Z
+id: 100
+priority: low
+status: backlog
+tags:
+- docker
+- token-auth
+title: 'Docker image and binaries ship without DBD::Pg: token_auth backend postgresql
+  cannot run there'
+updated: 2026-12-14T23:58:51Z
+---
+
+Split out of k89 item 5 (Fable review). DBD::Pg is a recommends, not a requires; the Docker image (bundle docker_image) and any packaged binaries install only requires, so token_auth: { backend: postgresql } fails at startup inside the official image. Decision: install DBD::Pg (and libpq) in the image, or document that token_auth needs a custom image. Not built until decided.
+
+2026-12-14 23:58 Verified: Dockerfile runs cpm install --cpanfile (requires only, no --with-recommends) on perl:5.38-slim without libpq-dev; cpanfile has DBD::Pg as recommends. Options: (A) apt libpq-dev + cpm --with-recommends or an explicit DBD::Pg install in the image (bigger image, token_auth works out of the box); (B) document token_auth as needing a derived image. Recommendation (mine): A, token_auth is a supported config surface.
