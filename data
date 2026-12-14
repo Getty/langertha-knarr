@@ -1,0 +1,21 @@
+---
+block_reason: 'Decision: map the thinking budget after routing via the engine''s profile
+  (option B, new Request attr) or leave as is (A)? See note.'
+blocked: true
+class: standard
+created: 2026-12-10T03:43:56Z
+id: 97
+priority: low
+status: backlog
+tags:
+- config
+- reasoning
+- '0.600'
+title: Knarr::Reasoning::budget_policy reads the built-in profile table directly and
+  does not see reasoning profiles from an engine configuration
+updated: 2026-12-14T23:58:02Z
+---
+
+From core k446 phase 5 (2026-12-10, core 0.600, not yet released). Core engines now resolve the reasoning profile through the engine ($engine->reasoning_profile_for($model)), which checks reasoning_profiles rules from that engine class configuration file (~/.config/langertha/engines/<name>.yaml) before the built-in table. Knarr::Reasoning::budget_policy calls the built-in table directly (Langertha::Reasoning::BudgetPolicy / Profile->for_model), so a model a user gave a profile to in the file gets the built-in or provider-default policy here. Nothing breaks. Decide whether knarr should ask the engine when it has one in hand. Related: k95, k96.
+
+2026-12-14 23:57 Measured 2026-12-15 (main agent, read-only): the budget->level mapping runs at protocol parse time (Protocol::Anthropic->parse -> Reasoning->from_anthropic -> level_for_budget(budget, $data->{model}) -> Profile->for_model), before Router resolves an engine; there is no engine in hand at that point. Extra finding: the model passed is the client-facing name, which can be a Knarr alias (models: key) - then for_model sees the alias, not the engine's model, and falls back to the provider-default/fallback points even without any engine config file. Options: (A) leave as is, document that budgets map through the built-in table (nothing breaks; the engine re-derives its own budget from the level with its own profile anyway). (B) keep the raw client budget on Request (new attr, e.g. reasoning_budget) and map it after routing in Handler::Engine with $engine->reasoning_profile_for($engine->chat_model) - fixes both the config-file profile and the alias case; grows Request's public API, touches Protocol::Anthropic, Request, Handler::Engine (+Raider). (C) pass the client's budget through unchanged when the target engine itself takes budgets - needs a core API for a budget hint. Recommendation (mine, not the maintainer's): B, after the 0.600 release; low priority, nothing breaks today. Blocked on that decision.
