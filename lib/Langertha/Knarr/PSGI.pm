@@ -196,6 +196,7 @@ sub _handle_psgi {
   my $e = $@;
   my ( $message, $category ) = blessed($e) && $e->isa('Future::Exception')
     ? ( $e->message, $e->category ) : ( $e );
+  $category = $sb->_failure_category( $message, $category );
   # The client gets the cleaned text; the log keeps the whole message (k79).
   $log->errorf( 'Request error (%s): %s', $route->{action}, $message );
   my ($status, $ctype, $body) = $sb->_handler_failure_answer( $proto, $message, $category, $sb_req, $raw_body );

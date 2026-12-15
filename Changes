@@ -2,6 +2,11 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
+    - Fix: an upstream timeout on the routed path answers 504 again with
+      a Langertha whose engine calls fail with a Langertha::Error alone
+      (native server and PSGI, streaming included). The transport
+      category is read off the error.
+
     - The token_auth tests pass where DBD::Pg is not installed: they
       skip what needs the PostgreSQL driver instead of failing.
 

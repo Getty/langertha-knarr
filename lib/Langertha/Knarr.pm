@@ -1371,6 +1371,7 @@ sub _dispatch_identified {
     my $err = $_;
     my ( $message, $category ) = blessed($err) && $err->isa('Future::Exception')
       ? ( $err->message, $err->category ) : ( $err );
+    $category = $self->_failure_category( $message, $category );
     $log->errorf("Request error (%s): %s", $action, $message);
     $self->_send_simple( $req,
       $self->_handler_failure_answer( $proto, $message, $category, undef, $req->body ) );
@@ -1419,6 +1420,7 @@ sub _handle_chat {
   });
   $f->on_fail( sub {
     my ($err, $category) = @_;
+    $category = $self->_failure_category( $err, $category );
     $log->errorf("Chat handler error: %s", $err);
     $self->_send_simple( $req, $self->_handler_failure_answer( $proto, $err, $category, $sb_req ) );
   });
@@ -1486,6 +1488,7 @@ sub _handle_stream {
         }
       })->on_fail( sub {
         my ($err, $category) = @_;
+        $category = $self->_failure_category( $err, $category );
         $log->errorf("Stream chunk error: %s", $err);
         undef $pump;
         return $refuse->( $err, $category ) unless $started;
@@ -1501,14 +1504,25 @@ sub _handle_stream {
   });
   $f->on_fail( sub {
     my ($err, $category) = @_;
+    $category = $self->_failure_category( $err, $category );
     $log->errorf("Stream handler error: %s", $err);
     $refuse->( $err, $category );
   });
   $f->retain;
 }
 
-# The status a handler failure answers with, from its category (the second
-# failure value). A Net::Async::HTTP timeout category (core's k278 engine
+# A failure's category: core's engine _f calls fail with a Langertha::Error
+# alone and carry the transport category (timeout, stall_timeout, connect,
+# ...) on it; any other failure carries it as the second value (k95).
+sub _failure_category {
+  my ( $self, $err, $category ) = @_;
+  return $err->category // $category if blessed($err) && $err->isa('Langertha::Error');
+  return $category;
+}
+
+# The status a handler failure answers with, from its category (on a
+# Langertha::Error, its accessor; otherwise the second failure value). A
+# Net::Async::HTTP timeout category (core's k278 engine
 # timeouts, the UpstreamHTTP role's) is an upstream that did not answer in
 # time: 504, as on the raw passthrough (k35, k36). 'model_not_found' is
 # Handler::Router finding nothing to serve the model -- not configured, no
