@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T00:28:51Z
+claimed_by: langertha-knarr
+class: standard
+completed: 2026-12-15T00:28:44Z
+created: 2026-12-15T00:10:33Z
+id: 101
+priority: high
+started: 2026-12-15T00:10:59Z
+status: done
+tags:
+- tests
+- '0.600'
+title: 't/29 wire-contract subtest red against core main: OpenAI gpt-4o no longer
+  reports reasoning_effort'
+updated: 2026-12-15T00:28:51Z
+---
+
+Found in the k95 full-suite run 2026-12-15 (PERL5LIB=core main): t/29_reasoning_effort.t subtest 4 'Wire contract: reasoning_effort lands top-level in the OpenAI body' fails on unchanged main too. Core k462 (d4d2318, 'Engine::OpenAI: no reasoning_effort on non-reasoning models') gates the capability per model; the subtest builds Langertha::Engine::OpenAI with model gpt-4o, a non-reasoning model. The test's claim (an OpenAI reasoning model takes a top-level reasoning_effort) stays; its model is stale - use a reasoning model of core's profile table. Release-relevant: blocks a green suite against 0.600.
+
+Reviewed by main agent: full offline suite on the combined candidate (k95+k96+k101+cpanfile Langertha 0.600) in worktree k95-error-category, PERL5LIB=core main: Files=95, Tests=5718, PASS; skipped only t/120_token_auth_pg_live.t (no KNARR_TEST_PG_*). Ready to commit.
+
+2026-12-15 00:28 Committed 80ef467, on local main (ff).
