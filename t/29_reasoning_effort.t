@@ -85,8 +85,10 @@ subtest 'OpenAI protocol parses top-level reasoning_effort into the Request' => 
 };
 
 subtest 'Wire contract: reasoning_effort lands top-level in the OpenAI body' => sub {
-  my $engine = Langertha::Engine::OpenAI->new( api_key => 'x', model => 'gpt-4o' );
-  ok $engine->supports('reasoning_effort'), 'OpenAI reports the reasoning_effort capability';
+  my $engine = Langertha::Engine::OpenAI->new( api_key => 'x', model => 'o3' ); # reasoning model: core gates reasoning_effort per model
+  ok $engine->supports('reasoning_effort'), 'an OpenAI reasoning model reports the reasoning_effort capability';
+  ok !Langertha::Engine::OpenAI->new( api_key => 'x', model => 'gpt-4o' )->supports('reasoning_effort'),
+    'a non-reasoning model (gpt-4o) does not: core gates the capability per model';
   my $request = $engine->chat_request(
     $engine->chat_messages( { role => 'user', content => 'hi' } ),
     controls => { reasoning_effort => 'high' },
