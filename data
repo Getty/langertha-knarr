@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-15T01:33:28Z
+id: 102
+priority: high
+status: backlog
+tags:
+- security
+- audit
+title: 'Audit: API keys sent to a host an untrusted source chose'
+updated: 2026-12-15T01:33:28Z
+---
+
+Anlass: langertha-raider k237 (eine url aus der Projekt-Config bekam den API-Key aus der Umgebung). Getty (2026-12-15): in der ganzen Familie prüfen. Audit: jeder Weg, auf dem ein API-Key (Env, Config, Konstruktor, eingehender Request) an einen Host gehen kann, den eine nicht vertrauenswürdige Quelle bestimmt — Config-Dateien in fremden Verzeichnissen, Felder eingehender Requests (model/url/engine), Node-/Routing-Konfiguration, HTTP-Redirects, Provider-Antworten mit URLs, Logs/Traces mit Auth-Headern. Jeder echte Fund: eigene Karte, roter Test, Fix (Prinzip: url aus nicht vertrauenswürdiger Quelle → kein Key). Grundsatzfragen: Empfehlung + block.
