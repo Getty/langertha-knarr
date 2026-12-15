@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-15T10:20:40Z
+id: 104
+priority: low
+status: backlog
+tags:
+- tracing
+- usage
+- core-sync
+title: 'Tracing usage_counts: use the Usage has_* predicates (follow core k412)'
+updated: 2026-12-15T10:20:40Z
+---
+
+Core langertha k412 (branch, lands after the 0.600 release): Langfuse and OTLP exports send only the counts the provider reported (Usage has_input_tokens / has_output_tokens / has_total_tokens; cache and reasoning counts when defined), a reported 0 included. lib/Langertha/Knarr/Tracing.pm ~378-380 and ~413-419 usage_counts sends an unreported output as 0, and drops a usage made only of reported zeros (the opposite of the core rule). Done: follow the core rule, tests for input-only and all-zero usage.
