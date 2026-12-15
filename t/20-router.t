@@ -355,4 +355,99 @@ YAML
   is $engine_b->{url}, 'http://gw-b.invalid/v1', 'discovered model routes to the gateway that listed it';
 }
 
+# k96: a key read through a model's api_key_env must not reach an engine URL
+# the environment moved away from the class's built-in endpoint. Core only
+# keeps that promise when it reads the key itself; Knarr hands the key over
+# as a constructor argument, so Knarr has to hold it back.
+{
+  my $sentinel = 'sk-k96-sentinel-must-not-leak';
+  my $engine_key = 'sk-k96-engine-specific-key';
+  my $moved_url = 'https://moved-by-environment.invalid/v1';
+  my $own_url = 'https://own-gateway.invalid/v1';
+  my @env = qw(
+    LANGERTHA_OPENAI_API_KEY LANGERTHA_OPENAI_URL OPENAI_API_KEY
+    LANGERTHA_ENGINE_OPENAI_API_KEY LANGERTHA_ENGINE_OPENAI_URL
+    TEST_LANGERTHA_OPENAI_API_KEY
+  );
+
+  # Build the HTTP::Request only (chat() does not send). Returns
+  # ($authorization_header_or_undef, $croak_message_or_undef, $engine).
+  my $build = sub {
+    my ($definition) = @_;
+    my $config = Langertha::Knarr::Config->new( data => {
+      models => { k96 => { engine => 'OpenAI', model => 'gpt-4o', %$definition } },
+    } );
+    my $router = Langertha::Knarr::Router->new( config => $config );
+    my ($engine) = $router->resolve('k96');
+    my $request = eval { $engine->chat({ role => 'user', content => 'hi' }) };
+    return ( $request ? ( $request->header('Authorization') // '' ) : undef, $@, $engine );
+  };
+
+  for my $key_env (qw( LANGERTHA_OPENAI_API_KEY OPENAI_API_KEY )) {
+    subtest "k96: moved engine URL, no own url, api_key_env $key_env" => sub {
+      local @ENV{@env};
+      delete @ENV{@env};
+      $ENV{$key_env} = $sentinel;
+      $ENV{LANGERTHA_ENGINE_OPENAI_URL} = $moved_url;
+
+      my ($auth, $err, $engine) = $build->({ api_key_env => $key_env });
+      is $engine->url, $moved_url, 'engine sits on the moved URL';
+      if (defined $auth) {
+        unlike $auth, qr/\Q$sentinel\E/, 'the request does not carry the api_key_env key';
+      } else {
+        # core's key lookup may or may not see the bare OPENAI_API_KEY; either refusal name is fine
+        like $err, qr/LANGERTHA_(?:ENGINE_)?OPENAI_API_KEY/,
+          'core refuses and names its own API key variable';
+        unlike $err, qr/\Q$sentinel\E/, 'the refusal does not print the key';
+      }
+    };
+
+    subtest "k96: moved engine URL, engine-specific key set, api_key_env $key_env" => sub {
+      local @ENV{@env};
+      delete @ENV{@env};
+      $ENV{$key_env} = $sentinel;
+      $ENV{LANGERTHA_ENGINE_OPENAI_API_KEY} = $engine_key;
+      $ENV{LANGERTHA_ENGINE_OPENAI_URL} = $moved_url;
+
+      my ($auth, $err) = $build->({ api_key_env => $key_env });
+      ok defined $auth, 'request built' or diag $err;
+      like $auth // '', qr/\Q$engine_key\E/, 'core uses LANGERTHA_ENGINE_OPENAI_API_KEY';
+      unlike $auth // '', qr/\Q$sentinel\E/, 'the api_key_env key is not sent';
+    };
+
+    subtest "k96: explicit model url keeps api_key_env $key_env (operator intent)" => sub {
+      local @ENV{@env};
+      delete @ENV{@env};
+      $ENV{$key_env} = $sentinel;
+      $ENV{LANGERTHA_ENGINE_OPENAI_URL} = $moved_url;
+
+      my ($auth, $err, $engine) = $build->({ api_key_env => $key_env, url => $own_url });
+      is $engine->url, $own_url, 'the model definition url wins';
+      ok defined $auth, 'request built' or diag $err;
+      like $auth // '', qr/\Q$sentinel\E/, 'the api_key_env key is sent to the gateway';
+    };
+
+    subtest "k96: explicit model url, no moved env URL, api_key_env $key_env" => sub {
+      local @ENV{@env};
+      delete @ENV{@env};
+      $ENV{$key_env} = $sentinel;
+
+      my ($auth, $err, $engine) = $build->({ api_key_env => $key_env, url => $own_url });
+      is $engine->url, $own_url, 'the model definition url is used';
+      ok defined $auth, 'request built' or diag $err;
+      like $auth // '', qr/\Q$sentinel\E/, 'the api_key_env key is sent';
+    };
+
+    subtest "k96: engine URL not moved, api_key_env $key_env" => sub {
+      local @ENV{@env};
+      delete @ENV{@env};
+      $ENV{$key_env} = $sentinel;
+
+      my ($auth, $err) = $build->({ api_key_env => $key_env });
+      ok defined $auth, 'request built' or diag $err;
+      like $auth // '', qr/\Q$sentinel\E/, 'the api_key_env key is sent to the built-in endpoint';
+    };
+  }
+}
+
 done_testing;

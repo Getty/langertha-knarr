@@ -7,6 +7,12 @@ Revision history for Langertha-Knarr
       (native server and PSGI, streaming included). The transport
       category is read off the error.
 
+    - Fix: a model definition with api_key_env and no url: no longer
+      sends its key to an engine url moved by LANGERTHA_ENGINE_<NAME>_URL
+      or an engine config file. Core's own key lookup decides
+      (LANGERTHA_ENGINE_<NAME>_API_KEY, else core's error). An explicit
+      url: in the model definition keeps sending the api_key_env key.
+
     - The token_auth tests pass where DBD::Pg is not installed: they
       skip what needs the PostgreSQL driver instead of failing.
 

@@ -7,6 +7,7 @@ use Log::Any qw( $log );
 use Scalar::Util qw( blessed refaddr );
 use Future;
 use Future::Utils qw( fmap_void );
+use URI;
 use Langertha ();
 use Langertha::ModelProbe;
 use Langertha::Knarr::Handler::Passthrough;
@@ -245,10 +246,15 @@ sub _get_engine {
 
   my %args;
 
-  # API key from env var if specified
+  # API key from env var if specified. When the engine's own url was moved
+  # away from its built-in endpoint by the environment or a config file (the
+  # model definition sets no url of its own), the key is left to core: it
+  # applies its key isolation and reads only the engine-specific key.
   if ($def->{api_key_env}) {
-    $args{api_key} = $ENV{$def->{api_key_env}}
-      // croak "Environment variable $def->{api_key_env} not set for engine $engine_class";
+    unless (!$def->{url} && $self->_engine_url_moved($full_class)) {
+      $args{api_key} = $ENV{$def->{api_key_env}}
+        // croak "Environment variable $def->{api_key_env} not set for engine $engine_class";
+    }
   } elsif ($def->{api_key}) {
     $args{api_key} = $def->{api_key};
   }
@@ -284,6 +290,29 @@ sub _get_engine {
 
   $self->_engine_cache->{$cache_key} = $engine;
   return $engine;
+}
+
+# True when the engine class, built without a constructor url, sits on a url
+# other than its built-in one: moved by LANGERTHA_ENGINE_<NAME>_URL or an
+# engine config file. Uses core's public url/builtin_url only; the probe
+# engine is built without a key (core builds it lazily).
+sub _engine_url_moved {
+  my ($self, $full_class) = @_;
+  return 0 unless $full_class->can('builtin_url');
+  my $probe = eval { $full_class->new };
+  return 0 unless $probe;
+  my $url = $probe->url;
+  return 0 unless defined $url && length $url;
+  my $builtin = $probe->builtin_url;
+  return 1 unless defined $builtin;
+  return $self->_canonical_url($url) ne $self->_canonical_url($builtin) ? 1 : 0;
+}
+
+sub _canonical_url {
+  my ($self, $url) = @_;
+  my $canonical = URI->new("$url")->canonical->as_string;
+  $canonical =~ s{/+\z}{};
+  return $canonical;
 }
 
 sub _engine_cache_key {
