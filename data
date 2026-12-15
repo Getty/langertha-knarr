@@ -1,0 +1,32 @@
+---
+claimed_at: 2026-12-15T00:28:38Z
+claimed_by: langertha-knarr
+class: standard
+completed: 2026-12-15T00:28:32Z
+created: 2026-12-10T01:50:30Z
+id: 96
+priority: medium
+started: 2026-12-12T20:57:16Z
+status: done
+tags:
+- security
+- config
+- '0.600'
+title: 'LANGERTHA_ENGINE_<NAME>_URL: keys read from the environment in Router and
+  passed to the constructor bypass core''s url rule'
+updated: 2026-12-15T00:28:38Z
+---
+
+From the core k446 review (2026-12-10, core 0.600, not yet released). Core gains LANGERTHA_ENGINE_<NAME>_URL (and a per-engine config file) that can move an engine to another host; core then refuses to send the legacy key there and only uses LANGERTHA_ENGINE_<NAME>_API_KEY or a constructor key. Handler/Router.pm around line 250 reads keys from the environment itself and passes them to the constructor, so core sends them to whatever url the variable set. Decide: skip the own environment key when the engine url was moved by the environment or a config, or leave the key lookup to core. Related: k95 (failure category on Langertha::Error).
+
+2026-12-14 23:56 Taken over by the Ticketabbau session 2026-12-15 (old claim knarr-k96 stopped 12.12.); continuing in worktree k96-key-leak.
+
+2026-12-14 23:57 Target (main agent's choice, following the hub coordinator's brief 'leave the key lookup to core when the URL is moved'; not a maintainer decision): model def without own url and engine url moved by LANGERTHA_ENGINE_<NAME>_URL/config file -> Knarr passes no api_key_env key, core's api_key_from_env decides. Explicit url: in the Knarr model def stays as is (operator intent, OpenAI-compatible gateways). The 12.12. draft contained the model-def url case too; dropped. Red test: knarr-test-writer; fix: knarr-cli-worker.
+
+2026-12-15 00:14 Red test in t/20-router.t (knarr-test-writer; session interrupted after writing it): 10 subtests, both api_key_env LANGERTHA_OPENAI_API_KEY and bare OPENAI_API_KEY. Against main's Router.pm: moved-url cases red (sentinel key sent to LANGERTHA_ENGINE_OPENAI_URL, engine-specific key ignored); explicit model url and not-moved cases green. Fix goes to knarr-cli-worker.
+
+2026-12-15 00:22 knarr-cli-worker: Router::_get_engine skips the api_key_env read when the def has no url and _engine_url_moved (keyless probe engine, public url/builtin_url, canonical compare) - core then reads its own key. t/20-router.t 45/46; the one red assertion expected core's croak to name LANGERTHA_ENGINE_OPENAI_API_KEY for a bare OPENAI_API_KEY def, core names LANGERTHA_OPENAI_API_KEY instead (no leak) - test relaxed by knarr-test-writer. Related batches (18 files, 1622 tests) green.
+
+Reviewed by main agent: full offline suite on the combined candidate (k95+k96+k101+cpanfile Langertha 0.600) in worktree k95-error-category, PERL5LIB=core main: Files=95, Tests=5718, PASS; skipped only t/120_token_auth_pg_live.t (no KNARR_TEST_PG_*). Ready to commit.
+
+2026-12-15 00:28 Committed 1d35268, on local main (ff).
