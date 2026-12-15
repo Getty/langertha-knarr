@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-15T06:01:01Z
+id: 103
+priority: medium
+status: backlog
+tags:
+- langertha-0.600
+- cleanup
+title: 'Router: Core-API url_is_moved statt eigener builtin_url-Probe'
+updated: 2026-12-15T06:01:01Z
+---
+
+Core k483 (langertha 1a98af9) bietet `$class->url_is_moved(\%engine_args)`: liest url und config_file, eine Konstruktor-url gilt nie als verschoben, eine abgelehnte oder ungültige Config-Datei croakt (in eval, dann als verschoben behandeln). `builtin_url` geht jetzt auch auf der Klasse. Config-only-Engines: `Langertha::Config->own_engine_class($base, $name)`.
+
+Router.pm (Probe um Zeile 298, aus k96) baut dafür eine eigene Probe-Instanz. Umstellen auf die Core-Methode, Verhalten von k96 (explizite Modell-url behält den Key) bleibt; Tests aus k96 müssen grün bleiben. Gegen den Core-Checkout testen (PERL5LIB auf langertha/lib).
