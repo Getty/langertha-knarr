@@ -2,6 +2,12 @@ Revision history for Langertha-Knarr
 
 {{$NEXT}}
 
+    - Langertha::Knarr::Tracing::usage_counts is a documented function
+      (token counts in Langfuse's keys). The Moo modules (Config, Router,
+      Tracing, RequestLog) no longer expose imported helpers such as
+      croak, blessed or is_bool as methods. Tracing takes cache counts
+      from Langertha::Usage only, not from a provider's raw usage hash.
+
     - Fix: an upstream timeout on the routed path answers 504 again with
       a Langertha whose engine calls fail with a Langertha::Error alone
       (native server and PSGI, streaming included). The transport

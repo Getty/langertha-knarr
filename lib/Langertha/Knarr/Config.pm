@@ -7,6 +7,7 @@ use Carp qw( croak );
 use JSON::MaybeXS qw( is_bool );
 use Log::Any qw( $log );
 use Langertha ();
+use namespace::clean;
 
 =head1 SYNOPSIS
 

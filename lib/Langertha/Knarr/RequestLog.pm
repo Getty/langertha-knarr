@@ -10,6 +10,7 @@ use File::Spec;
 use Log::Any qw( $log );
 use Langertha::Knarr::Image;
 use Langertha::Knarr::Tracing;
+use namespace::clean;
 
 # The JSONL log is the running operational record, not the detailed trace, so
 # tool-call arguments are capped: enough to see what was called, without
@@ -173,7 +174,7 @@ sub _usage_hash {
   my ($u) = @_;
   return undef unless defined $u;
   if ( blessed($u) && $u->can('to_hash') ) {
-    my $counts = Langertha::Knarr::Tracing::_usage_hash($u) or return undef;
+    my $counts = Langertha::Knarr::Tracing::usage_counts($u) or return undef;
     return {
       %{ $u->to_hash },
       $counts->{input_cached_tokens}  ? ( cached_tokens      => $counts->{input_cached_tokens} )  : (),

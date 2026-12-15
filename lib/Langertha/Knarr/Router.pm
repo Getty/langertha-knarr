@@ -11,6 +11,7 @@ use URI;
 use Langertha ();
 use Langertha::ModelProbe;
 use Langertha::Knarr::Handler::Passthrough;
+use namespace::clean;
 
 =head1 SYNOPSIS
 

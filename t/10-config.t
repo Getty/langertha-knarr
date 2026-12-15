@@ -530,4 +530,27 @@ YAML
   }
 }
 
+# Imported helpers must not leak into the class as methods (k89): a function
+# pulled in with `use Module qw( fn )` is not part of the public API.
+subtest 'Config does not expose imported is_bool as a method' => sub {
+  ok !Langertha::Knarr::Config->can('is_bool'), 'Config->can("is_bool") is false';
+};
+
+subtest 'Moo modules do not leak imported helpers as methods' => sub {
+  require Langertha::Knarr::Router;
+  require Langertha::Knarr::Tracing;
+  require Langertha::Knarr::RequestLog;
+  my %imports = (
+    'Langertha::Knarr::Config'     => [qw( croak )],
+    'Langertha::Knarr::Router'     => [qw( croak blessed refaddr )],
+    'Langertha::Knarr::Tracing'    => [qw( blessed looks_like_number )],
+    'Langertha::Knarr::RequestLog' => [qw( blessed )],
+  );
+  for my $class ( sort keys %imports ) {
+    for my $fn ( @{ $imports{$class} } ) {
+      ok !$class->can($fn), $class.'->can("'.$fn.'") is false';
+    }
+  }
+};
+
 done_testing;

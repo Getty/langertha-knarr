@@ -13,6 +13,7 @@ use Langertha::Knarr::Image;
 use HTTP::Request ();
 use Net::Async::HTTP;
 use IO::Async::Loop;
+use namespace::clean;
 
 =head1 SYNOPSIS
 
@@ -366,7 +367,7 @@ my @CACHE_BUCKETS = qw( input_cached_tokens input_cache_creation );
 # end_trace's SYNOPSIS documents), or a provider's own usage hash (OpenAI,
 # Anthropic, Ollama), which Langertha::Usage reads. Anything else, an empty
 # hash, or one that counts nothing, is no usage at all -- never a zeroed one.
-sub _usage_hash {
+sub usage_counts {
   my ($u) = @_;
   return undef unless defined $u;
   if ( ref $u eq 'HASH' ) {
@@ -378,36 +379,30 @@ sub _usage_hash {
   return _langfuse_counts( { _input_buckets($u), output => $u->output_tokens } );
 }
 
-# The input of a Langertha::Usage split into Langfuse's buckets. A core
-# that knows the cache counts says how they relate to input_tokens; ones
-# before 0.503 keep only the provider's hash, read here for the two wires
-# that carry cache counts: OpenAI counts cached_tokens (and
-# cache_write_tokens) inside prompt_tokens, Anthropic counts
-# cache_read_input_tokens and cache_creation_input_tokens beside
-# input_tokens.
+=func usage_counts
+
+    my $counts = Langertha::Knarr::Tracing::usage_counts( $usage );
+
+Token counts in the keys Langfuse stores (C<input>, C<output>, C<total> plus
+the non-zero cache buckets C<input_cached_tokens> / C<input_cache_creation>)
+for a L<Langertha::Usage>, a hashref already in those keys, or a provider's
+own usage hash. Returns C<undef> for anything that counts no token. A
+function, not a method; nothing is exported.
+
+=cut
+
+# The input of a Langertha::Usage split into Langfuse's buckets. The usage
+# says itself how its cache counts relate to input_tokens
+# (uncached_input_tokens, cached_tokens, cache_write_tokens). A duck-typed
+# object that only has input_tokens counts all of it as plain input.
 sub _input_buckets {
   my ($u) = @_;
+  return ( input => $u->input_tokens ) unless $u->can('uncached_input_tokens');
   return (
     input                => $u->uncached_input_tokens,
     input_cached_tokens  => $u->cached_tokens,
     input_cache_creation => $u->cache_write_tokens,
-  ) if $u->can('uncached_input_tokens');
-  my $input = $u->input_tokens;
-  my $raw   = $u->can('raw') ? $u->raw : undef;
-  return ( input => $input ) unless ref $raw eq 'HASH';
-  my $ptd = ref $raw->{prompt_tokens_details} eq 'HASH' ? $raw->{prompt_tokens_details} : undef;
-  my $inside = $ptd && grep { defined $ptd->{$_} } qw( cached_tokens cache_write_tokens );
-  # Copied out first: map aliases its list, which would add the missing
-  # keys to the provider's hash.
-  my @counts = $inside
-    ? ( $ptd->{cached_tokens}, $ptd->{cache_write_tokens} )
-    : ( $raw->{cache_read_input_tokens}, $raw->{cache_creation_input_tokens} );
-  my ( $read, $write ) = map { looks_like_number($_) ? int($_) : 0 } @counts;
-  if ($inside) {
-    $input -= $read + $write;
-    $input = 0 if $input < 0;
-  }
-  return ( input => $input, input_cached_tokens => $read, input_cache_creation => $write );
+  );
 }
 
 # Langfuse validates the counts as integers: a count that arrived as a
@@ -688,7 +683,7 @@ sub end_trace {
         if defined $timing->{ttft_seconds};
     }
 
-    my $usage = _usage_hash( $opts{usage} );
+    my $usage = usage_counts( $opts{usage} );
 
     my %metadata;
     $metadata{timing}      = $timing if $timing;

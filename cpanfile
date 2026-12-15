@@ -18,6 +18,7 @@ requires 'Moose';
 requires 'MooX::Cmd';
 requires 'MooX::Options';
 requires 'namespace::autoclean';
+requires 'namespace::clean';
 requires 'Net::Async::HTTP';
 requires 'Net::Async::HTTP::Server';
 requires 'Storable';
