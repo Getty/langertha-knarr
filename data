@@ -1,0 +1,30 @@
+---
+claimed_at: 2026-12-15T00:50:13Z
+claimed_by: langertha-knarr
+class: standard
+completed: 2026-12-15T00:50:07Z
+created: 2026-12-01T05:44:51Z
+id: 89
+priority: low
+started: 2026-12-15T00:29:33Z
+status: done
+tags:
+- cleanup
+title: 'Compat leftovers after k84: Config.pm without namespace::clean, Tracing::_input_buckets
+  raw-data branch, private call in RequestLog'
+updated: 2026-12-15T00:50:13Z
+---
+
+From the Fable reviews: (1) Config.pm (Moo) imports is_bool from JSON::MaybeXS and has no namespace::clean, so Langertha::Knarr::Config->can(is_bool) is true; (2) Tracing::_input_buckets (Tracing.pm ~389-394) keeps the branch for a Usage without uncached_input_tokens, dead under the 0.504 pin unless duck-typed; same for Request::chat_f_args with the can(supports) fallback; (3) RequestLog.pm:176 calls the private Tracing::_usage_hash across packages (not new); (4) old-version comments and skip reasons in t/28, t/33, t/44 (lines ~390-392), t/46, t/87, t/200. Docker image and binaries ship no DBD::Pg, so token_auth backend postgresql does not work there (may be intended).
+
+2026-12-14 23:58 Item 5 (Docker without DBD::Pg) split out to k100 (decision card). Items 1-4 are worked after the Langertha 0.600 pin lands.
+
+2026-12-15 00:29 Started 2026-12-15 in worktree k89-compat (branch k89-compat-leftovers from main df5ec5f, Langertha floor now 0.600). Plan: knarr-test-writer red test for item 1 + item 4 comments/skip reasons; knarr-cli-worker items 1, 2 (Tracing), 3; knarr-worker item 2 (Request::chat_f_args).
+
+2026-12-15 00:33 knarr-test-writer: red tests in t/10-config.t - Config->can('is_bool') and a loop over the Moo modules (Config croak; Router croak/blessed/refaddr; Tracing blessed/looks_like_number; RequestLog blessed leak as methods; CLI also leaks but left out, MooX::Cmd). Item 4 done: version-history comments rewritten as contracts, guards for pre-0.600 cores removed in t/44, t/46, t/87 (assertions now always run), t/200 skip message; 7 touched files green.
+
+2026-12-15 00:45 knarr-cli-worker: namespace::clean in Config/Router/Tracing/RequestLog (namespace::autoclean leaves Moo imports in place once Moose is loaded - verified; cpanfile requires namespace::clean added); Tracing::_input_buckets raw-provider-hash branch removed (duck type without uncached_input_tokens -> input only); private Tracing::_usage_hash is now the documented function Tracing::usage_counts used by RequestLog. Request::chat_f_args can('supports') fallback kept on purpose (main agent): same guard pattern as Knarr.pm, Handler::Router, Handler::Engine for duck-typed engines; removing it buys nothing. Next: full suite as reviewer.
+
+Reviewed by main agent: full offline suite on the k89 candidate (worktree k89-compat, core main): Files=95, Tests=5720, PASS; only t/120 PG-live skipped. Ready to commit.
+
+2026-12-15 00:50 Committed on main (not pushed): bd7c8f6 lib+cpanfile+t/10-config.t+Changes, 4d35393 test cleanup
