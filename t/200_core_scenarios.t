@@ -11,7 +11,7 @@ use YAML::PP;
 
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
-    or plan skip_all => 'needs Langertha::Engine::Virtual (Langertha 0.504 or later)';
+    or plan skip_all => 'needs Langertha::Engine::Virtual';
 }
 BEGIN { delete @ENV{qw( KNARR_API_KEY KNARR_ADMIN_KEY KNARR_REMOTE_CONFIG KNARR_LOG_FILE KNARR_LOG_DIR LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_URL LANGFUSE_BASE_URL )} }
 use Test::Knarr::Virtual qw( knarr_virtual );

@@ -386,23 +386,13 @@ subtest 'Passthrough assembles fragmented upstream calls' => sub {
 };
 
 # A real core engine against the fragmented upstream. Core assembles streamed
-# delta.tool_calls into ToolCall objects on the finish chunk since k221; a core
-# whose parser does not (0.503 on CPAN) attaches none, and Knarr then streams
-# no calls rather than failing -- probed, not assumed from $VERSION (both say
-# 0.503).
+# delta.tool_calls into ToolCall objects on the finish chunk; Knarr streams
+# those calls as core assembled them.
 subtest 'real core engine: Handler::Engine streams what core assembled' => sub {
   require Langertha::Engine::OpenAI;
   my $engine = Langertha::Engine::OpenAI->new(
     url => "http://127.0.0.1:$uport/v1", api_key => 'test', model => 'm',
   );
-  my $probe = $engine->parse_stream_chunk( { choices => [ {
-    index => 0, finish_reason => 'tool_calls',
-    delta => { tool_calls => [ { index => 0, id => 'p', type => 'function',
-      function => { name => 'probe', arguments => '{}' } } ] },
-  } ] }, undef, {} );
-  my $core_assembles = $probe && $probe->can('has_tool_calls') && $probe->has_tool_calls;
-  note $core_assembles ? 'core assembles streamed tool calls' : 'core attaches no streamed tool calls';
-
   my $r = Langertha::Knarr::Request->new(
     protocol => 'openai', model => 'm', stream => 1,
     messages => [ { role => 'user', content => 'hi' } ],
@@ -412,16 +402,11 @@ subtest 'real core engine: Handler::Engine streams what core assembled' => sub {
   my $text = '';
   while ( defined( my $c = $loop->await( $stream->next_chunk_f )->get ) ) { $text .= $c }
   is $text, 'Hi', 'text';
-  if ($core_assembles) {
-    is [ map { [ $_->id, $_->name, $_->arguments ] } @{ $stream->tool_calls } ],
-      [ [ call_x => weather => { city => 'Köln' } ], [ call_y => time => {} ] ],
-      'calls as core assembled them';
-    my $out = $oa->format_stream_close( $r, $stream->finish_reason, $stream->tool_calls );
-    is [ map { $_->{name} } @{ openai_calls($out) } ], [qw( weather time )], 'and framed for the client';
-  }
-  else {
-    is $stream->tool_calls, [], 'no calls, no failure';
-  }
+  is [ map { [ $_->id, $_->name, $_->arguments ] } @{ $stream->tool_calls } ],
+    [ [ call_x => weather => { city => 'Köln' } ], [ call_y => time => {} ] ],
+    'calls as core assembled them';
+  my $out = $oa->format_stream_close( $r, $stream->finish_reason, $stream->tool_calls );
+  is [ map { $_->{name} } @{ openai_calls($out) } ], [qw( weather time )], 'and framed for the client';
 };
 
 # --- End to end: a real Knarr server in front of the tool engine ---

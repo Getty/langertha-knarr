@@ -315,10 +315,8 @@ subtest 'PSGI buffered stream carries the usage' => sub {
 # --- A real core engine against a local OpenAI-wire upstream ---
 #
 # Usage on the finish chunk (vLLM continuous usage, several gateways) reaches
-# every core. The include_usage frame after it (choices: []) is kept by a core
-# whose parser turns it into a usage chunk; an older core drops it, and Knarr
-# then reports no usage rather than failing -- probed, not assumed from
-# $VERSION.
+# every core. The include_usage frame after it (choices: []) is turned into a
+# usage chunk by core's parser; Knarr reports that usage.
 
 my %UPSTREAM = (
   inc => [
@@ -368,11 +366,6 @@ my $uport = $upstream->read_handle->sockport;
 
 subtest 'real core engine: usage from the stream chunks' => sub {
   require Langertha::Engine::OpenAI;
-  my $probe = Langertha::Engine::OpenAI->new( url => 'http://x/v1', api_key => 'k', model => 'm' )
-    ->parse_stream_chunk( { choices => [], usage => { prompt_tokens => 1, completion_tokens => 1 } }, undef, {} );
-  my $core_keeps = $probe && $probe->can('has_usage') && $probe->has_usage;
-  note $core_keeps ? 'core keeps the include_usage frame' : 'core drops the include_usage frame';
-
   for my $model (qw( fin inc )) {
     my $engine = Langertha::Engine::OpenAI->new(
       url => "http://127.0.0.1:$uport/v1", api_key => 'test', model => $model,
@@ -385,11 +378,8 @@ subtest 'real core engine: usage from the stream chunks' => sub {
     if ( $model eq 'fin' ) {
       is counts( $stream->usage ), [ 13, 5, 18 ], 'fin: usage on the finish chunk';
     }
-    elsif ($core_keeps) {
-      is counts( $stream->usage ), [ 17, 9, 26 ], 'inc: usage of the include_usage frame';
-    }
     else {
-      is $stream->usage, undef, 'inc: no usage, no failure';
+      is counts( $stream->usage ), [ 17, 9, 26 ], 'inc: usage of the include_usage frame';
     }
   }
 };
@@ -401,8 +391,6 @@ subtest 'real core engine: usage from the stream chunks' => sub {
 # an empty delta nor take the finish reason or the tool calls with it (k77).
 
 subtest 'core that asks for the usage: a routed stream carries it' => sub {
-  skip_all 'needs Langertha::Role::StreamUsage (a Langertha whose stream request asks for the usage)'
-    unless eval { require Langertha::Role::StreamUsage; 1 };
   my $tools = [ { type => 'function', function => { name => 'get_weather',
     parameters => { type => 'object', properties => { city => { type => 'string' } } } } } ];
 

@@ -160,7 +160,7 @@ subtest 'json_schema dropped on an engine without json_schema support' => sub {
 };
 
 subtest 'response_format dropped when engine composes no ResponseFormat role' => sub {
-  # Langertha::Engine::LMStudio advertises neither flag on Langertha 0.502.
+  # Langertha::Engine::LMStudio advertises neither flag.
   ok !exists _captured_rf( {}, { type => 'json_object' } )->{response_format},
     'json_object dropped';
   ok !exists _captured_rf( {}, { type => 'json_schema', json_schema => {} } )->{response_format},

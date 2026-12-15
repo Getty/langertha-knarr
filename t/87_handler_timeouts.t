@@ -42,8 +42,6 @@ use Langertha::Knarr::Handler::RequestLog;
 use Langertha::Knarr::PSGI;
 use Langertha::Engine::OpenAI;
 
-my $core_times_out = Langertha::Engine::OpenAI->can('_async_do_request_f') ? 1 : 0;
-
 {
   package RecordingTracer;
   sub new { bless { ends => [] }, shift }
@@ -175,7 +173,7 @@ my %first_delta = (
 my $NOT_NEVER = 10;
 
 my @paths = ( [ passthrough => 'pt' ] );
-push @paths, [ routed => 'routed' ] if $core_times_out;
+push @paths, [ routed => 'routed' ];
 
 for my $p (@paths) {
   my ($via, $prefix) = @$p;
@@ -226,8 +224,7 @@ ok( ( grep { ( $_->{error} // '' ) =~ /timed out after 1s/ } @{ $rlog->{ends} } 
 
 # --- Any other failure: 500, also for a stream that failed before its first
 #     chunk (k78) -- no 200 with an '[error: ...]' text chunk.
-SKIP: {
-  skip 'routed engine: core without k278', 4 unless $core_times_out;
+{
   my ($resp) = send_request( 'native', 'openai', 'routed-broken', 0 );
   is( $resp->code, 500, 'other failure, sync: still 500' );
   like( decoded($resp)->{error}{message}, qr/500/, 'other failure, sync: its message' );
@@ -235,7 +232,5 @@ SKIP: {
   is( $resp->code, 500, 'other failure, stream before its first chunk: 500' );
   like( decoded($resp)->{error}{message}, qr/upstream exploded/, 'other failure, stream: the error, not a text chunk' );
 }
-
-note 'routed-engine cases skipped: core without k278 timeouts' unless $core_times_out;
 
 done_testing;

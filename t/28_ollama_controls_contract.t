@@ -9,16 +9,13 @@ use Langertha::Engine::Ollama;
 
 # Guards the routed-Ollama per-request generation-param contract (karr #9).
 #
-# Historical bug (against Langertha 0.502): Knarr passed temperature/max_tokens
-# as top-level chat_f kwargs, but Engine::Ollama's chat_request built its
-# 'options' hash only from engine attributes and spread the rest of %extra
-# top-level -- a per-request temperature landed top-level in the Ollama body
-# (where Ollama never looks), and max_tokens was never renamed to
-# num_predict. Both were silently dropped.
-#
-# Fixed upstream in Langertha 0.503 (karr #46): chat_f now extracts canonical
-# per-request "controls" and Engine::Ollama::chat_request consumes them,
-# placing temperature -> options.temperature, max_tokens -> options.num_predict.
+# Contract: a per-request temperature and max_tokens reach the Ollama body as
+# options.temperature and options.num_predict. Hazard: passed as top-level
+# chat_f kwargs outside the canonical controls, they land top-level in the body
+# (where Ollama never looks) and max_tokens is never renamed -- both silently
+# dropped. chat_f extracts the canonical per-request "controls" and
+# Engine::Ollama::chat_request places them: temperature -> options.temperature,
+# max_tokens -> options.num_predict.
 #
 # This test is key-free and makes no network call: chat_request only builds
 # a Langertha::Request::HTTP (isa HTTP::Request) object, it never sends it.

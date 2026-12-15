@@ -22,8 +22,7 @@ use Langertha::Knarr::Handler::Tracing;
 use Langertha::Knarr::Handler::RequestLog;
 
 # tool_calls are recorded in both the Langfuse trace and the JSONL request log
-# (karr #11). A routed response carries them as Langertha::ToolCall objects; on
-# Langertha 0.503 those have a TO_JSON, but both sinks still flatten them to
+# (karr #11). A routed response carries them as Langertha::ToolCall objects; they have a TO_JSON, but both sinks still flatten them to
 # plain hashes so the entry stays a clean structure -- and so the shape is what
 # each sink wants:
 #   * the trace records the FULL call (name + id + complete arguments)
