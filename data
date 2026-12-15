@@ -1,0 +1,28 @@
+---
+claimed_at: 2026-12-15T00:28:25Z
+claimed_by: langertha-knarr
+class: standard
+completed: 2026-12-15T00:28:18Z
+created: 2026-12-10T00:44:47Z
+id: 95
+priority: high
+started: 2026-12-12T20:46:28Z
+status: done
+tags:
+- errors
+- '0.600'
+title: on_fail reads the Future failure category; core 0.600 moves it to Langertha::Error->category
+updated: 2026-12-15T00:28:25Z
+---
+
+From core k454 (2026-12-10, not yet released). In core 0.600 every failed engine _f call fails with a Langertha::Error alone: ->get / await throw the object itself (Future rethrows a failure with more than one element as a Future::Exception, so the category could not stay the second failure value). The category Net::Async::HTTP gave (timeout, stall_timeout, connect, ...) is on $err->category; the http response/request details are gone from the failure (the request held the API key and prompt). Knarr.pm on_fail reads ($err, $category) from the failure list to map a timeout to 504; against that core t/87_handler_timeouts.t goes red. Fix: read $err->category when the error is a Langertha::Error (ref and isa check), keep the old path for async_request_f, whose contract is unchanged. Also usable: $err->kind eq transport, $err->is_retryable. Coupled release with core 0.600.
+
+2026-12-14 23:56 Taken over by the Ticketabbau session 2026-12-15 (old claim knarr-k95 stopped 12.12.); continuing the uncommitted work in worktree k95-error-category.
+
+2026-12-15 00:03 knarr-worker: diff reviewed and completed (_failure_category returns $err->category // second value; PSGI catch passes the unwrapped message so a wrapped Langertha::Error is read too; native sync catch aligned). t/87 red on 024e945 against core main (21/114, routed native/psgi timeouts answered 500), green with the fix (114/114); 17 related streaming/PSGI/timeout/error tests green. Next: full offline suite (main agent as reviewer), then commit.
+
+2026-12-15 00:10 Full offline suite on the k95 candidate (prove -lr t/, core main): 95 files, 5708 tests, only t/29 subtest 4 red - same red on unchanged main, unrelated to k95 (core k462 gates reasoning_effort per model; filed as k101). k95 green otherwise; ready to commit once k101 lands.
+
+Reviewed by main agent: full offline suite on the combined candidate (k95+k96+k101+cpanfile Langertha 0.600) in worktree k95-error-category, PERL5LIB=core main: Files=95, Tests=5718, PASS; skipped only t/120_token_auth_pg_live.t (no KNARR_TEST_PG_*). Ready to commit.
+
+2026-12-15 00:28 Committed e7926c0, on local main (ff).
