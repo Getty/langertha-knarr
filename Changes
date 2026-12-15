@@ -21,7 +21,7 @@ Revision history for Langertha-Knarr
       cut short on the command line.
 
     - BREAKING: the availability checks for a Langertha older than 0.503
-      are gone; the floor is 0.504. Removed public API:
+      are gone; the Langertha floor is 0.600. Removed public API:
       Langertha::Knarr::Manifest->available,
       Langertha::Knarr::Reasoning->budget_available and
       Langertha::Knarr::Image::translates. content_formats in

@@ -9,7 +9,7 @@ requires 'HTTP::Response';
 requires 'IO::Async', '0.802';
 requires 'IO::Async::SSL';
 requires 'JSON::MaybeXS', '1.004000';
-requires 'Langertha', '0.504';
+requires 'Langertha', '0.600';
 requires 'Log::Any';
 requires 'MIME::Base64';
 requires 'Module::Runtime';
